@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="pl">
 <head>
+<script>(function(){var K='puai-lang',L='pl',O='en/novikoff.html';try{var p=localStorage.getItem(K);if(p&&p!==L&&!/[?&]lang=/.test(location.search)){location.replace(O+location.hash);return;}}catch(e){}document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('.lang-switch a');if(a){try{localStorage.setItem(K,a.getAttribute('hreflang'));}catch(_){}}});})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Twierdzenie Novikoffa</title>
@@ -100,6 +101,12 @@ details.ans > summary { cursor: pointer; color: var(--accent); font-size: 0.88re
 details.ans p { margin: 4px 0 0; padding: 6px 10px; background: var(--paper); border-radius: 6px; font-size: 0.93rem; }
 .xtra { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 10px; background: #FEF3C7; color: #92400E; font-size: 0.74rem; font-weight: 600; line-height: 1.6; vertical-align: 0.1em; white-space: nowrap; }
 @media (max-width: 900px) { .intro { margin: 0 14px 10px; } }
+/* przełącznik języka PL/EN */
+.lang-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; font-size: 0.82rem; font-weight: 600; align-self: center; }
+.lang-switch a, .lang-switch span { padding: 2px 8px; text-decoration: none; }
+.lang-switch a { color: var(--muted); background: var(--paper); }
+.lang-switch a:hover { color: var(--accent); }
+.lang-switch span { background: var(--ink); color: #fff; }
 </style>
 <style>
 canvas.proof { display: block; width: 100%; height: 190px; }
@@ -115,6 +122,7 @@ canvas.proof { display: block; width: 100%; height: 190px; }
   <a class="crumb" href="index.html">Proces uczenia się w AI</a>
   <h1>Twierdzenie Novikoffa</h1>
   <span class="lecture">wykład 1 · lab 1</span>
+  <nav class="lang-switch" aria-label="Język / Language"><span aria-current="true">PL</span><a href="en/novikoff.html" hreflang="en" lang="en">EN</a></nav>
 </header>
 <div class="intro"><p><b>O co chodzi.</b> Twierdzenie Novikoffa mówi, że jeśli klasy da się oddzielić prostą z zapasem (marginesem γ), perceptron popełni najwyżej (R/γ)² pomyłek i się zatrzyma. Strona rozwija „Perceptron krok po kroku”, więc warto zacząć od tamtej.</p><p><b>Od czego zacząć.</b> Kliknij „Start” i patrz na wykres dowodu pod rysunkiem: zielona krzywa w·u rośnie szybciej niż fioletowa ‖w‖, a nie może jej przegonić, więc aktualizacji musi być skończenie wiele. Kolejne zadania są w sekcji <a href="#" data-try>„Spróbuj”</a> pod rysunkiem.</p></div>
 <nav class="tabs" id="tabs"><button type="button">Płaszczyzna (2D)</button><button type="button">Przestrzeń z obciążeniem (3D) <span class="xtra" title="Poza materiałem obowiązkowym — dla chętnych">dla dociekliwych</span></button></nav>

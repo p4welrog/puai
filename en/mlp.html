@@ -1,0 +1,1101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>(function(){var K='puai-lang',L='en',O='../mlp.html';try{var p=localStorage.getItem(K);if(p&&p!==L&&!/[?&]lang=/.test(location.search)){location.replace(O+location.hash);return;}}catch(e){}document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('.lang-switch a');if(a){try{localStorage.setItem(K,a.getAttribute('hreflang'));}catch(_){}}});})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A neural network on the plane</title>
+<style>
+:root {
+  --ink: #1E1B2E; --muted: #6B6880; --paper: #FFFFFF; --field: #F4F3F8; --line: #E2E0EA;
+  --accent: #7C3AED; --accent-soft: #EDE7FD; --pos: #2563EB; --neg: #DC2626; --ok: #15803D; --warn: #B45309;
+  --r: 10px;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--field); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+a { color: var(--accent); }
+header.top { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; padding: 18px 28px 10px; }
+header.top h1 { margin: 0; font-size: 1.55rem; line-height: 1.2; letter-spacing: -0.01em; }
+header.top .crumb { color: var(--muted); font-size: 0.9rem; text-decoration: none; }
+header.top .crumb:hover { color: var(--accent); }
+header.top .lecture { margin-left: auto; color: var(--accent); font-weight: 600; font-size: 0.9rem; }
+main.app { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: "stage rail" "try rail"; gap: 18px; padding: 8px 28px 28px; align-items: start; }
+main.app > .stage { grid-area: stage; } main.app > .rail { grid-area: rail; } main.app > .tryit { grid-area: try; }
+.stage { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; min-width: 0; }
+.stage canvas.main { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 70vh; touch-action: none; border-radius: 6px; }
+.rail { display: flex; flex-direction: column; gap: 12px; }
+.panel { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; }
+.panel h3 { margin: 0 0 10px; font-size: 0.98rem; }
+.panel p { margin: 6px 0; }
+.hint { color: var(--muted); font-size: 0.86rem; }
+/* równanie na żywo — główny akcent strony */
+.equation { margin-top: 12px; padding: 12px 16px; border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 0 6px 6px 0;
+  font-size: clamp(1.05rem, 1.8vw, 1.45rem); font-variant-numeric: tabular-nums; line-height: 1.45; overflow-x: auto; white-space: nowrap; }
+.equation .sub { display: block; font-size: 0.68em; color: var(--muted); white-space: normal; }
+.equation b.pos { color: var(--pos); } .equation b.neg { color: var(--neg); }
+/* kontrolki */
+.ctl { margin: 10px 0; }
+.ctl label { display: flex; justify-content: space-between; gap: 8px; font-size: 0.9rem; }
+.ctl label output { font-variant-numeric: tabular-nums; font-weight: 600; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+button.btn { font: inherit; font-size: 0.9rem; padding: 7px 12px; border-radius: 7px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); cursor: pointer; }
+button.btn:hover { border-color: var(--accent); }
+button.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.btn:disabled { opacity: 0.45; cursor: default; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 0.86rem; padding: 6px 10px; border: 0; background: var(--paper); color: var(--ink); cursor: pointer; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed=true] { background: var(--ink); color: #fff; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 0.9rem; margin: 6px 0; }
+.check input { accent-color: var(--accent); width: 16px; height: 16px; }
+dl.stats { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; font-size: 0.92rem; }
+dl.stats dt { color: var(--muted); }
+dl.stats dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.status { padding: 8px 10px; border-radius: 7px; font-size: 0.9rem; background: var(--field); }
+.status.ok { background: #E7F6EC; color: var(--ok); } .status.bad { background: #FDECEC; color: var(--neg); } .status.warn { background: #FEF3E2; color: var(--warn); }
+canvas.mini { display: block; width: 100%; height: 130px; }
+.tryit { margin: 0; }
+.tryit h2 { font-size: 1.02rem; margin: 0 0 6px; }
+.tryit ul { margin: 0; padding-left: 20px; max-width: 75ch; }
+.tryit li { margin: 4px 0; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.86rem; color: var(--muted); margin-top: 8px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; margin-right: 5px; }
+.tabs { display: flex; gap: 4px; padding: 0 28px; flex-wrap: wrap; }
+.tabs button { font: inherit; padding: 8px 14px; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; background: transparent; color: var(--muted); cursor: pointer; }
+.tabs button[aria-selected=true] { background: var(--paper); color: var(--ink); font-weight: 600; }
+[hidden] { display: none !important; }
+@media (max-width: 900px) {
+  main.app { grid-template-columns: 1fr; grid-template-areas: "stage" "rail" "try"; padding: 8px 14px 20px; }
+  .equation { white-space: normal; }
+  header.top { padding: 14px 16px 6px; } .tabs { padding: 0 14px; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+/* ramka z treścią twierdzenia */
+details.thm { margin-top: 12px; padding: 10px 16px 12px; border: 1px solid var(--line); border-left: 4px solid var(--ok); border-radius: 0 6px 6px 0; background: #fff; font-size: 0.95rem; line-height: 1.5; }
+details.thm > summary { cursor: pointer; font-weight: 700; color: var(--ok); list-style: revert; }
+details.thm.emp { border-left-color: #B45309; } details.thm.emp > summary { color: #B45309; }
+details.thm p { margin: 8px 0 0; } details.thm .lbl { font-weight: 700; color: var(--ink); }
+details.thm .src { color: var(--muted); font-size: 0.88em; }
+/* objaśnienia symboli we wzorach */
+details.sym { margin-top: 10px; padding: 8px 16px 10px; border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: 0 6px 6px 0; background: #fff; font-size: 0.92rem; line-height: 1.45; }
+details.sym > summary { cursor: pointer; font-weight: 700; color: var(--ink); }
+details.sym dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 8px 0 0; }
+details.sym dt { font-weight: 600; white-space: nowrap; } details.sym dd { margin: 0; color: var(--ink); }
+details.sym p { margin: 8px 0 0; color: var(--muted); }
+@media (max-width: 560px) { details.sym dl { grid-template-columns: 1fr; } details.sym dd { margin-bottom: 6px; } }
+
+/* opcje i przyciski chwilowo niedostępne */
+.seg button:disabled { color: #B3B0C2; background: repeating-linear-gradient(135deg, #F7F6FA 0 6px, #EFEDF5 6px 12px); cursor: not-allowed; }
+.seg button:disabled[aria-pressed=true] { background: #8E8AA3; color: #fff; }
+button.btn:disabled { cursor: not-allowed; }
+
+/* objaśnienia dla studentów: „Od czego zacząć”, wyjaśnienia w „Spróbuj”, „dla dociekliwych” */
+.intro { margin: 0 28px 12px; padding: 10px 16px; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 0 6px 6px 0; font-size: 0.95rem; line-height: 1.5; max-width: 120ch; }
+.intro p { margin: 0; } .intro p + p { margin-top: 4px; }
+.intro a { color: var(--accent); }
+details.ans { margin: 2px 0 6px; }
+details.ans > summary { cursor: pointer; color: var(--accent); font-size: 0.88rem; font-weight: 600; }
+details.ans p { margin: 4px 0 0; padding: 6px 10px; background: var(--paper); border-radius: 6px; font-size: 0.93rem; }
+.xtra { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 10px; background: #FEF3C7; color: #92400E; font-size: 0.74rem; font-weight: 600; line-height: 1.6; vertical-align: 0.1em; white-space: nowrap; }
+@media (max-width: 900px) { .intro { margin: 0 14px 10px; } }
+/* przełącznik języka PL/EN */
+.lang-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; font-size: 0.82rem; font-weight: 600; align-self: center; }
+.lang-switch a, .lang-switch span { padding: 2px 8px; text-decoration: none; }
+.lang-switch a { color: var(--muted); background: var(--paper); }
+.lang-switch a:hover { color: var(--accent); }
+.lang-switch span { background: var(--ink); color: #fff; }
+</style>
+<style>
+#net { display: block; width: 100%; height: 270px; margin-top: 12px; border-top: 1px solid var(--line); cursor: pointer; }
+</style>
+<style>
+/* poszukiwanie hiperparametrów */
+main.app { grid-template-areas: "stage rail" "hpo rail" "try rail"; }
+main.app > .hpo { grid-area: hpo; min-width: 0; }
+.hpo-grid > * { min-width: 0; }
+.hpo h2 { font-size: 1.02rem; margin: 0 0 6px; }
+.hpo > .hint { max-width: 90ch; }
+.hpo-grid { display: grid; grid-template-columns: minmax(240px, 310px) minmax(0, 1fr); gap: 18px; align-items: start; margin-top: 8px; }
+#hpoPlot { display: block; width: 100%; height: 240px; }
+#hpoAxis { margin-top: 6px; }
+#hpoStatus { margin-top: 10px; }
+.tblwrap { overflow-x: auto; margin-top: 10px; }
+table.hp { border-collapse: collapse; width: 100%; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+table.hp th, table.hp td { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.hp th { color: var(--muted); font-weight: 600; }
+table.hp th.on { color: var(--accent); }
+table.hp .l { text-align: left; }
+table.hp tr.best td { background: var(--accent-soft); font-weight: 600; }
+table.hp tr.bad td { color: var(--muted); }
+table.hp button { font: inherit; font-size: 0.8rem; padding: 2px 9px; border-radius: 6px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); cursor: pointer; }
+table.hp button:hover { border-color: var(--accent); }
+@media (max-width: 900px) {
+  main.app { grid-template-areas: "stage" "rail" "hpo" "try"; }
+  .hpo-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="crumb" href="index.html">Learning Process in AI</a>
+  <h1>A neural network on the plane</h1>
+  <span class="lecture">lecture 5 · labs 6 and 7</span>
+  <nav class="lang-switch" aria-label="Language / Język"><a href="../mlp.html" hreflang="pl" lang="pl">PL</a><span aria-current="true">EN</span></nav>
+</header>
+<div class="intro"><p><b>What it is about.</b> A neural network with hidden layers draws curved boundaries: each hidden neuron is one straight line, and subsequent layers compose these lines into complex shapes. Lab 7 (networks in PyTorch) takes place only in full-time studies.</p><p><b>Where to start.</b> Choose the XOR data, click “Start” and watch the boundary and the cost. Then click a neuron in the network diagram to see what it “sees”. More tasks are in the <a href="#" data-try>“Try it”</a> section below the figure.</p></div>
+<main class="app">
+  <section class="stage">
+    <canvas class="main" id="cv" aria-label="Probability of class +1 according to the network"></canvas>
+    <div class="legend"><span><i style="background:var(--pos)"></i>class +1</span><span><i style="background:var(--neg)"></i>class −1</span><span><i style="background:var(--ink)"></i>boundary p = 0.5</span><span>network edges: <b style="color:var(--pos)">blue</b> — positive weight, <b style="color:var(--neg)">red</b> — negative, thickness ∝ |w|</span></div>
+    <div class="equation" id="eq"></div>
+    <details class="sym" open><summary>Notation in the formula</summary><dl><dt>x = a⁽⁰⁾</dt><dd>network input (x₁, x₂)</dd><dt>W⁽ˡ⁾, b⁽ˡ⁾</dt><dd>weight matrix and bias vector of layer l; a row of the matrix holds the weights of one neuron</dd><dt>W⁽ˡ⁾a⁽ˡ⁻¹⁾ + b⁽ˡ⁾ = z⁽ˡ⁾</dt><dd>pre-activations of the neurons of layer l — linear combinations of the outputs of the previous layer</dd><dt>tanh, ReLU, σ</dt><dd>activation function g applied to each pre-activation: tanh(z) ∈ (−1, 1), ReLU(z) = max(0, z), σ(z) = 1/(1 + e<sup>−z</sup>)</dd><dt>a⁽ˡ⁾ = g(z⁽ˡ⁾)</dt><dd>activations (outputs) of the neurons of layer l — the thumbnails in the diagram</dd><dt>logits</dt><dd>pre-activations z of the output neurons before softmax turns them into probabilities; a larger logit — a more probable class</dd><dt>softmax(z)<sub>k</sub> = e<sup>z<sub>k</sub></sup> / Σⱼ e<sup>zⱼ</sup></dt><dd>turns the output logits into class probabilities that sum to 1</dd><dt>p, p<sub>y</sub></dt><dd>vector of class probabilities and the probability of the true class y</dd><dt>J = −(1/n) Σ log p<sub>y⁽ⁱ⁾</sub></dt><dd>cross-entropy — the network's average “surprise” on the training data</dd><dt>λ/2 · Σ w²</dt><dd>L2 penalty for large weights</dd><dt>‖∂J/∂W⁽ˡ⁾‖</dt><dd>norm of the cost gradient with respect to the weights of layer l — how strongly the layer is corrected (bar chart)</dd><dt>epoch</dt><dd>one pass through all training samples (in mini-batches)</dd><dt>hyperparameter</dt><dd>a setting chosen by us, not learned from the data: the number of layers and neurons, the activation, η, λ, the mini-batch size</dd><dt>validation set</dt><dd>part of the training data set aside for comparing hyperparameters; the test set stays untouched for the final evaluation</dd></dl></details>
+    <canvas id="net" aria-label="Network diagram; each neuron shows its activation on the plane"></canvas>
+  </section>
+  <aside class="rail">
+    <div class="panel"><h3>Data</h3><div id="data"></div></div>
+    <div class="panel"><h3>Architecture</h3><div id="arch"></div></div>
+    <div class="panel"><h3>Training</h3><div id="learn"></div><div class="row" id="btns" style="margin-top:8px"></div></div>
+    <div class="panel"><h3>Output neuron view</h3><div id="view"></div><p class="hint">Click any neuron in the diagram (input, hidden layer, output) to see its map in the large figure; clicking again returns to p(+1).</p></div>
+    <div class="panel"><h3>Result</h3>
+      <dl class="stats">
+        <dt>epoch</dt><dd id="sEp"></dd>
+        <dt>cost — training / test</dt><dd id="sJ"></dd>
+        <dt>accuracy — training</dt><dd id="sTr"></dd>
+        <dt>accuracy — test</dt><dd id="sTe"></dd>
+      </dl>
+      <p class="hint" style="margin-top:10px">Cross-entropy in successive epochs (blue — training, red — test, log scale):</p>
+      <canvas class="mini" id="chart"></canvas>
+      <p class="hint" style="margin-top:10px">Gradient norm ‖∂J/∂W<sup>(l)</sup>‖ in layers 1 … L (log scale):</p>
+      <canvas class="mini" id="chartG"></canvas>
+    </div>
+  </aside>
+  <section class="hpo panel">
+    <h2>Hyperparameter search</h2>
+    <p class="hint">The training set is randomly split into a fitting part (75%) and a validation part (25%). Each configuration trains on the fitting part for the same number of epochs, from weights with the same seed; the smallest validation cost wins. The test set takes no part in the choice — it evaluates only the winner, once. Hyperparameters that are not searched take the values from the panels next to it.</p>
+    <div class="hpo-grid">
+      <div id="hpoCtl"></div>
+      <div><canvas id="hpoPlot" aria-label="Validation cost of successive trials depending on the chosen hyperparameter"></canvas><div id="hpoAxis"></div></div>
+    </div>
+    <div class="status" id="hpoStatus"></div>
+    <div class="tblwrap"><table class="hp" id="hpoTbl"></table></div>
+  </section>
+  <section class="tryit panel">
+    <h2>Try it</h2>
+    <ul>
+      <li>XOR with one layer and 2 neurons: each hidden neuron is one straight line (visible in the thumbnails), and the output combines two half-planes. Sometimes the network gets stuck — “New weights” and once more. With 4 neurons it almost always succeeds.</li>
+      <li>Circles: how many neurons in one layer are enough? Each adds one side of a polygon surrounding the centre.</li>
+      <li>Spirals with 4 neurons per layer and ReLU: one layer reaches about 85–90%, two — almost 100%. The second layer composes the lines from the first into curved shapes. Click a neuron to see its activation in the large figure.</li>
+      <li>Click an output neuron and switch the view to “z — before softmax”. The logit is a linear combination of the maps from the last hidden layer (the weights on the edges); the class is decided by which of the two logits is larger. In the p view the maps of the two outputs are complements, because p₋ + p₊ = 1.</li>
+      <li>Set 5 layers with the sigmoid and click “New weights”. Before training, the first layer gets a gradient 2–3 orders of magnitude smaller than the last one (vanishing gradient) and learns very slowly. With tanh or ReLU the bars are of similar height.</li>
+      <li>Reduce the mini-batch to 1 (SGD): the cost drops faster per epoch, but it “jitters”. Increase η to 1 — training becomes unstable.</li>
+      <li>On moons with high noise and 3×8 neurons train for a long time and compare the training cost with the test cost — a growing gap is overfitting. Increase λ (L2): the boundary becomes smoother.</li>
+      <li>Hyperparameter search on the spirals (random search, η checked): in the validation cost – η plot the good trials cluster in a narrow range of η, and with a large η some trials diverge (red ×). Compare with the grid: with the same number of trials the grid checks only 3 values of η, random search — as many different ones as there are trials.</li>
+      <li>When it finishes, compare the winner's validation accuracy with its test accuracy. The validation accuracy is usually slightly inflated — the winner was chosen precisely because it did best on this part of the data.</li>
+    </ul>
+  </section>
+</main>
+<script>
+// ---- Wspólne narzędzia interfejsu i rysowania
+const COL = { pos: "#2563EB", neg: "#DC2626", acc: "#7C3AED", ink: "#1E1B2E", muted: "#6B6880", line: "#E2E0EA", ok: "#15803D" };
+const $ = (s, r = document) => r.querySelector(s);
+const fmt = (v, d = 2) => (!isFinite(v) ? (v > 0 ? "∞" : v < 0 ? "−∞" : "—") : v.toFixed(d).replace("-", "−"));
+const sgn = (v, d = 2) => (v < 0 ? " − " : " + ") + fmt(Math.abs(v), d);
+const SUP = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
+const sup = n => String(n).split("").map(ch => SUP[ch] ?? ch).join("");
+// liczba w zapisie naukowym, gdy bardzo mała lub duża
+const sci = (v, d = 2) => (v !== 0 && (Math.abs(v) < 1e-3 || Math.abs(v) >= 1e4) ? (() => { const e = Math.floor(Math.log10(Math.abs(v))); return fmt(v / Math.pow(10, e), 1) + "·10" + sup(e); })() : fmt(v, Math.abs(v) < 0.01 && v !== 0 ? Math.max(d, 4) : d));
+const debounce = (fn, ms = 120) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Suwak: <div class="ctl"><label>…<output></label><input type=range></div>
+function slider(root, { label, min, max, step = 0.01, value, log = false, digits = 2, unit = "", on }) {
+  const box = document.createElement("div"); box.className = "ctl";
+  const id = "s" + Math.random().toString(36).slice(2, 8);
+  box.innerHTML = `<label for="${id}"><span>${label}</span><output></output></label><input id="${id}" type="range">`;
+  const inp = box.querySelector("input"), out = box.querySelector("output");
+  if (log) { inp.min = Math.log10(min); inp.max = Math.log10(max); inp.step = 0.01; } else { inp.min = min; inp.max = max; inp.step = step; }
+  const get = () => (log ? Math.pow(10, +inp.value) : +inp.value);
+  const show = () => { const v = get(); out.textContent = (log ? sci(v, digits) : fmt(v, digits)) + unit; };
+  const set = v => { inp.value = log ? Math.log10(v) : v; show(); };
+  set(value);
+  inp.addEventListener("input", () => { show(); on && on(get()); });
+  root.appendChild(box);
+  return { get, set, input: inp };
+}
+// Przełącznik segmentowy
+function seg(root, options, value, on, label) {
+  const wrap = document.createElement("div"); wrap.className = "seg"; wrap.setAttribute("role", "group"); if (label) wrap.setAttribute("aria-label", label);
+  const btns = options.map(([v, t]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.dataset.v = v; wrap.appendChild(b); return b; });
+  let cur = value;
+  const sync = () => btns.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === String(cur))));
+  btns.forEach(b => b.addEventListener("click", () => { if (b.disabled) return; cur = b.dataset.v; sync(); on && on(cur, true); }));
+  sync(); root.appendChild(wrap);
+  // disable(v, flag, title): wyszarza opcję v (z podpowiedzią title, gdy jest wyłączona)
+  const disable = (v, flag, title = "") => { const b = btns.find(x => x.dataset.v === String(v)); if (!b) return; b.disabled = !!flag; b.title = flag ? title : ""; };
+  return { get: () => cur, set: v => { cur = String(v); sync(); }, disable, el: wrap };
+}
+function check(root, label, value, on) {
+  const l = document.createElement("label"); l.className = "check";
+  l.innerHTML = `<input type="checkbox"> <span>${label}</span>`; const c = l.querySelector("input"); c.checked = value;
+  c.addEventListener("change", () => on && on(c.checked)); root.appendChild(l);
+  return { get: () => c.checked, set: v => (c.checked = v) };
+}
+function button(root, text, on, primary = false) {
+  const b = document.createElement("button"); b.type = "button"; b.className = "btn" + (primary ? " primary" : ""); b.textContent = text;
+  b.addEventListener("click", on); root.appendChild(b); return b;
+}
+function tabs(bar, panes, on) {
+  const btns = [...bar.querySelectorAll("button")];
+  const pick = i => { btns.forEach((b, j) => b.setAttribute("aria-selected", String(i === j))); panes.forEach((p, j) => (p.hidden = i !== j)); on && on(i); };
+  btns.forEach((b, i) => b.addEventListener("click", () => pick(i)));
+  bar.setAttribute("role", "tablist"); btns.forEach(b => b.setAttribute("role", "tab"));
+  pick(0); return pick;
+}
+
+// Płótno w układzie świata (x, y) z obsługą HiDPI
+class Plot {
+  constructor(canvas, box = { xmin: -3, xmax: 3, ymin: -3, ymax: 3 }, { equal = true } = {}) {
+    this.c = canvas; this.ctx = canvas.getContext("2d"); this.box0 = { ...box }; this.equal = equal;
+    this.resize(); new ResizeObserver(() => { this.resize(); this.onresize && this.onresize(); }).observe(canvas);
+  }
+  resize() {
+    const r = this.c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    this.W = Math.max(50, r.width); this.H = Math.max(50, r.height);
+    this.c.width = Math.round(this.W * dpr); this.c.height = Math.round(this.H * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const b = { ...this.box0 };
+    if (this.equal) { // zachowaj proporcje: poszerz krótszą oś
+      const sx = this.W / (b.xmax - b.xmin), sy = this.H / (b.ymax - b.ymin);
+      if (sx > sy) { const cx = (b.xmin + b.xmax) / 2, h = (this.W / sy) / 2; b.xmin = cx - h; b.xmax = cx + h; }
+      else { const cy = (b.ymin + b.ymax) / 2, h = (this.H / sx) / 2; b.ymin = cy - h; b.ymax = cy + h; }
+    }
+    this.b = b;
+  }
+  setBox(box) { this.box0 = { ...box }; this.resize(); }
+  X(x) { return (x - this.b.xmin) / (this.b.xmax - this.b.xmin) * this.W; }
+  Y(y) { return this.H - (y - this.b.ymin) / (this.b.ymax - this.b.ymin) * this.H; }
+  inv(px, py) { return { x: this.b.xmin + px / this.W * (this.b.xmax - this.b.xmin), y: this.b.ymin + (this.H - py) / this.H * (this.b.ymax - this.b.ymin) }; }
+  evt(e) { const r = this.c.getBoundingClientRect(); return this.inv(e.clientX - r.left, e.clientY - r.top); }
+  clear(bg = "#fff") { const g = this.ctx; g.fillStyle = bg; g.fillRect(0, 0, this.W, this.H); }
+  grid(step = 1) {
+    const g = this.ctx, b = this.b; g.lineWidth = 1;
+    for (let x = Math.ceil(b.xmin / step) * step; x <= b.xmax; x += step) { g.strokeStyle = Math.abs(x) < 1e-9 ? "#B9B6C8" : "#EFEEF4"; g.beginPath(); g.moveTo(this.X(x), 0); g.lineTo(this.X(x), this.H); g.stroke(); }
+    for (let y = Math.ceil(b.ymin / step) * step; y <= b.ymax; y += step) { g.strokeStyle = Math.abs(y) < 1e-9 ? "#B9B6C8" : "#EFEEF4"; g.beginPath(); g.moveTo(0, this.Y(y)); g.lineTo(this.W, this.Y(y)); g.stroke(); }
+    if (this.axisNames) this.axisLabels(...this.axisNames);
+  }
+  // Podpisy osi przy końcach osi układu (x = 0, y = 0); przy osi poza kadrem — przy brzegu
+  axisLabels(xn = "x₁", yn = "x₂") {
+    const g = this.ctx, b = this.b, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const yAx = clamp(this.Y(0), 20, this.H - 6), xAx = clamp(this.X(0), 6, this.W - 30);
+    g.save(); g.font = "italic 600 15px system-ui, sans-serif"; g.lineJoin = "round"; g.lineWidth = 4; g.strokeStyle = "rgba(255,255,255,0.9)"; g.fillStyle = "#3F3B52";
+    g.textAlign = "right"; g.textBaseline = "bottom"; g.strokeText(xn, this.W - 6, yAx - 4); g.fillText(xn, this.W - 6, yAx - 4);
+    g.textAlign = "left"; g.textBaseline = "top"; g.strokeText(yn, xAx + 6, 6); g.fillText(yn, xAx + 6, 6);
+    g.restore();
+  }
+  // Mapa ciepła: f(x,y) → [r,g,b,a]
+  heat(f, color, res = 4) {
+    const w = Math.ceil(this.W / res), h = Math.ceil(this.H / res);
+    if (!this._off || this._off.width !== w || this._off.height !== h) { this._off = document.createElement("canvas"); this._off.width = w; this._off.height = h; }
+    const oc = this._off.getContext("2d"), img = oc.createImageData(w, h), d = img.data;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const p = this.inv((i + 0.5) * res, (j + 0.5) * res), c = color(f(p.x, p.y)), k = 4 * (j * w + i);
+      d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = c[3] ?? 255;
+    }
+    oc.putImageData(img, 0, 0);
+    const g = this.ctx; g.save(); g.imageSmoothingEnabled = true; g.drawImage(this._off, 0, 0, this.W, this.H); g.restore();
+  }
+  // Siatka wartości do konturów
+  sample(f, n = 90) {
+    const b = this.b, G = []; for (let j = 0; j <= n; j++) { const row = []; for (let i = 0; i <= n; i++) row.push(f(b.xmin + (b.xmax - b.xmin) * i / n, b.ymin + (b.ymax - b.ymin) * j / n)); G.push(row); }
+    return { G, n };
+  }
+  // Izolinia f = level (marching squares); grid z sample()
+  contour(S, level, { color = COL.ink, width = 2, dash = [] } = {}) {
+    const { G, n } = S, b = this.b, g = this.ctx;
+    const px = i => this.X(b.xmin + (b.xmax - b.xmin) * i / n), py = j => this.Y(b.ymin + (b.ymax - b.ymin) * j / n);
+    g.save(); g.strokeStyle = color; g.lineWidth = width; g.setLineDash(dash); g.beginPath();
+    const lerp = (a, c) => (level - a) / (c - a);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const v = [G[j][i], G[j][i + 1], G[j + 1][i + 1], G[j + 1][i]];
+      if (v.some(x => !isFinite(x))) continue;
+      const pts = [];
+      const e = [[0, 1, i, j, i + 1, j], [1, 2, i + 1, j, i + 1, j + 1], [3, 2, i, j + 1, i + 1, j + 1], [0, 3, i, j, i, j + 1]];
+      for (const [a, c, x0, y0, x1, y1] of e) if ((v[a] - level) * (v[c] - level) < 0) { const t = lerp(v[a], v[c]); pts.push([px(x0 + (x1 - x0) * t), py(y0 + (y1 - y0) * t)]); }
+      for (let k = 0; k + 1 < pts.length; k += 2) { g.moveTo(...pts[k]); g.lineTo(...pts[k + 1]); }
+    }
+    g.stroke(); g.restore();
+  }
+  // Prosta w0 + w1 x + w2 y = c
+  line(w0, w1, w2, { color = COL.ink, width = 2.5, dash = [], c = 0 } = {}) {
+    const b = this.b, g = this.ctx; let P;
+    if (Math.abs(w1) < 1e-12 && Math.abs(w2) < 1e-12) return;
+    if (Math.abs(w2) > Math.abs(w1)) P = [[b.xmin, (c - w0 - w1 * b.xmin) / w2], [b.xmax, (c - w0 - w1 * b.xmax) / w2]];
+    else P = [[(c - w0 - w2 * b.ymin) / w1, b.ymin], [(c - w0 - w2 * b.ymax) / w1, b.ymax]];
+    g.save(); g.strokeStyle = color; g.lineWidth = width; g.setLineDash(dash); g.beginPath(); g.moveTo(this.X(P[0][0]), this.Y(P[0][1])); g.lineTo(this.X(P[1][0]), this.Y(P[1][1])); g.stroke(); g.restore();
+  }
+  arrow(x0, y0, x1, y1, color = COL.acc, width = 2.5) {
+    const g = this.ctx, a = [this.X(x0), this.Y(y0)], b = [this.X(x1), this.Y(y1)], ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    g.save(); g.strokeStyle = g.fillStyle = color; g.lineWidth = width; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke();
+    g.beginPath(); g.moveTo(...b); g.lineTo(b[0] - 12 * Math.cos(ang - 0.4), b[1] - 12 * Math.sin(ang - 0.4)); g.lineTo(b[0] - 12 * Math.cos(ang + 0.4), b[1] - 12 * Math.sin(ang + 0.4)); g.closePath(); g.fill(); g.restore();
+  }
+  // Punkt klasy: +1 krzyżyk niebieski, −1 kółko czerwone
+  point(p, { r = 6, faded = false, ring = null, ringWidth = 2.5 } = {}) {
+    const g = this.ctx, x = this.X(p.x), y = this.Y(p.y);
+    g.save(); g.globalAlpha = faded ? 0.35 : 1; g.lineWidth = 2.6;
+    if (p.c === 1) { g.strokeStyle = COL.pos; g.beginPath(); g.moveTo(x - r, y); g.lineTo(x + r, y); g.moveTo(x, y - r); g.lineTo(x, y + r); g.stroke(); }
+    else { g.strokeStyle = COL.neg; g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y, r * 0.8, 0, 2 * Math.PI); g.fill(); g.stroke(); }
+    if (ring) { g.globalAlpha = 1; g.strokeStyle = ring; g.lineWidth = ringWidth; g.beginPath(); g.arc(x, y, r + 6, 0, 2 * Math.PI); g.stroke(); }
+    g.restore();
+  }
+  text(s, x, y, { color = COL.ink, size = 13, align = "left", base = "alphabetic", weight = 400 } = {}) {
+    const g = this.ctx; g.save(); g.fillStyle = color; g.font = `${weight} ${size}px system-ui, sans-serif`; g.textAlign = align; g.textBaseline = base; g.fillText(s, x, y); g.restore();
+  }
+  nearest(pts, e, maxPx = 14) {
+    const r = this.c.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    let best = -1, bd = maxPx * maxPx;
+    pts.forEach((p, i) => { const d = (this.X(p.x) - mx) ** 2 + (this.Y(p.y) - my) ** 2; if (d < bd) { bd = d; best = i; } });
+    return best;
+  }
+}
+// Kolory map: wartość decyzyjna → tło (niebieskie dla +, czerwone dla −)
+const tint = (v, sat = 1.5) => { const t = Math.tanh(v / sat); const a = Math.abs(t);
+  return t > 0 ? [255 - 196 * a * 0.55, 255 - 155 * a * 0.55, 255 - 20 * a * 0.55, 255] : [255 - 35 * a * 0.55, 255 - 217 * a * 0.55, 255 - 217 * a * 0.55, 255]; };
+const probTint = p => tint(Math.log(p / (1 - p + 1e-12) + 1e-12), 2.2);
+
+// Prosty wykres liniowy / słupkowy
+function miniChart(canvas, series, { bars = false, logy = false, ymin = null, ymax = null, xlabel = "", ylabel = "", hline = null } = {}) {
+  const dpr = window.devicePixelRatio || 1, r = canvas.getBoundingClientRect(), W = r.width, H = r.height, g = canvas.getContext("2d");
+  canvas.width = W * dpr; canvas.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const L = 40, R = 8, T = 8, B = 22, all = series.flatMap(s => s.values).filter(v => isFinite(v) && (!logy || v > 0));
+  if (!all.length) { g.fillStyle = COL.muted; g.font = "12px system-ui"; g.fillText("no data", L, H / 2); return; }
+  const tr = v => (logy ? Math.log10(v) : v);
+  let lo = ymin ?? Math.min(...all.map(tr)), hi = ymax ?? Math.max(...all.map(tr)); if (hi - lo < 1e-9) { hi += 1; lo -= bars ? 0 : 1; }
+  if (bars) lo = Math.min(0, lo);
+  const n = Math.max(...series.map(s => s.values.length)), X = i => L + (W - L - R) * (bars ? (i + 0.5) / Math.max(n, 1) : i / Math.max(n - 1, 1)), Y = v => T + (H - T - B) * (1 - (tr(v) - lo) / (hi - lo));
+  g.strokeStyle = COL.line; g.lineWidth = 1; g.beginPath(); g.moveTo(L, T); g.lineTo(L, H - B); g.lineTo(W - R, H - B); g.stroke();
+  g.fillStyle = COL.muted; g.font = "11px system-ui"; g.textAlign = "right";
+  const ints = all.every(v => Number.isInteger(v));
+  const lab = v => (logy ? "10" + sup(Math.round(v)) : ints || Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(Math.abs(v) < 10 ? 2 : 1));
+  g.fillText(lab(hi), L - 4, T + 9); g.fillText(lab(lo), L - 4, H - B);
+  g.textAlign = "center"; if (xlabel) g.fillText(xlabel, (L + W) / 2, H - 6);
+  if (hline !== null) { g.strokeStyle = COL.muted; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(L, Y(hline)); g.lineTo(W - R, Y(hline)); g.stroke(); g.setLineDash([]); }
+  for (const s of series) {
+    g.strokeStyle = g.fillStyle = s.color || COL.acc; g.lineWidth = 2;
+    if (bars) { const bw = Math.max(1, (W - L - R) / Math.max(n, 1) * 0.7); s.values.forEach((v, i) => { const y = Y(v); g.fillRect(X(i) - bw / 2, y, bw, H - B - y); }); }
+    else { g.beginPath(); let started = false; s.values.forEach((v, i) => { if (!isFinite(v) || (logy && v <= 0)) return; const y = Math.max(T, Math.min(H - B, Y(v))); started ? g.lineTo(X(i), y) : g.moveTo(X(i), y); started = true; }); g.stroke();
+      if (s.dots) s.values.forEach((v, i) => { if (isFinite(v)) { g.beginPath(); g.arc(X(i), Y(v), 3, 0, 7); g.fill(); } }); }
+    if (s.mark !== undefined) { const i = s.mark; g.beginPath(); g.arc(X(i), Y(s.values[i]), 5, 0, 7); g.fill(); }
+  }
+}
+
+// Edycja punktów na płótnie: przeciąganie, dodawanie (tryb "pos"/"neg"), usuwanie ("del").
+// get() zwraca bieżącą tablicę punktów; change() wywoływane po każdej zmianie; hover(q) — ruch myszy bez przeciągania.
+function editPoints(P, get, modeSeg, change, hover) {
+  const cv = P.c; let drag = -1;
+  cv.addEventListener("contextmenu", e => e.preventDefault());
+  cv.addEventListener("pointerdown", e => {
+    const pts = get(), k = P.nearest(pts, e), m = modeSeg ? modeSeg.get() : "pos";
+    if (m === "del") { if (k >= 0) { pts.splice(k, 1); change(); } return; }
+    if (k >= 0) { drag = k; cv.setPointerCapture(e.pointerId); return; }
+    const q = P.evt(e); pts.push({ x: q.x, y: q.y, c: e.button === 2 ? -1 : m === "pos" ? 1 : -1 }); change();
+  });
+  cv.addEventListener("pointermove", e => {
+    if (drag >= 0) { const q = P.evt(e), pts = get(); pts[drag].x = q.x; pts[drag].y = q.y; change(true); return; }
+    hover && hover(P.evt(e));
+  });
+  cv.addEventListener("pointerup", () => { if (drag >= 0) { drag = -1; change(); } });
+  cv.addEventListener("pointerleave", () => hover && hover(null));
+}
+// Zestawy danych 2D używane na kilku stronach; zwraca {train, test}
+function dataset(kind, seed, n = 120, noise = null) {
+  const g = ML.gen, mk = s => kind === "blobs" ? g.blobs(n, s, 1.0, noise ?? 0.8)
+    : kind === "moons" ? g.moons(n, s, noise ?? 0.22)
+    : kind === "xor" ? g.xor(n, s, noise ?? 0.15)
+    : kind === "circles" ? g.circles(n, s, noise ?? 0.3)
+    : g.spirals(n, s, noise ?? 0.12);
+  return { train: mk(seed), test: mk(seed + 1000) };
+}
+
+// ---- Algorytmy: RNG, generatory danych, SMO (SVM), regresja logistyczna (Newton), cechy wielomianowe
+const ML = (() => {
+  function rng(seed) {
+    let a = seed >>> 0;
+    const u = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    let spare = null;
+    const n = () => { if (spare !== null) { const s = spare; spare = null; return s; }
+      let x, y, r; do { x = 2 * u() - 1; y = 2 * u() - 1; r = x * x + y * y; } while (r >= 1 || r === 0);
+      const f = Math.sqrt(-2 * Math.log(r) / r); spare = y * f; return x * f; };
+    return { u, n };
+  }
+  // Każdy generator zwraca [{x, y, c}] z c ∈ {1, -1}
+  const gen = {
+    blobs(n, seed, gap = 1.6, spread = 0.65) {
+      const R = rng(seed), out = [];
+      for (let i = 0; i < n; i++) { const c = i % 2 ? 1 : -1;
+        out.push({ x: c * gap * 0.85 + R.n() * spread, y: c * gap * 0.5 + R.n() * spread, c }); }
+      return out;
+    },
+    xor(n, seed, noise = 0) {
+      const R = rng(seed), out = [];
+      for (let i = 0; i < n; i++) { const x = R.n(), y = R.n();
+        const c = (x > 0) !== (y > 0) ? 1 : -1;
+        out.push({ x: x + noise * R.n(), y: y + noise * R.n(), c }); }
+      return out;
+    },
+    circles(n, seed, noise = 0.1) {
+      const R = rng(seed), out = [];
+      for (let i = 0; i < n; i++) { const c = i % 2 ? 1 : -1; const r = (c === 1 ? 0.8 : 2.0) + noise * R.n(); const t = 2 * Math.PI * R.u();
+        out.push({ x: r * Math.cos(t), y: r * Math.sin(t), c }); }
+      return out;
+    },
+    moons(n, seed, noise = 0.2) {
+      const R = rng(seed), out = [];
+      for (let i = 0; i < n; i++) { const c = i % 2 ? 1 : -1; const t = Math.PI * R.u();
+        let x, y; if (c === -1) { x = Math.cos(t); y = Math.sin(t); } else { x = 1 - Math.cos(t); y = 0.5 - Math.sin(t); }
+        out.push({ x: (x - 0.5) * 1.6 + noise * R.n() * 1.6, y: (y - 0.25) * 1.6 + noise * R.n() * 1.6, c }); }
+      return out;
+    },
+    spirals(n, seed, noise = 0.15) {
+      const R = rng(seed), out = [];
+      for (let i = 0; i < n; i++) { const c = i % 2 ? 1 : -1; const t = 0.5 + 2.6 * Math.PI * Math.sqrt(R.u());
+        const r = t * 0.32, s = c === 1 ? 0 : Math.PI;
+        out.push({ x: r * Math.cos(t + s) + noise * R.n(), y: r * Math.sin(t + s) + noise * R.n(), c }); }
+      return out;
+    },
+  };
+
+  // Rozwiązanie układu A x = b (eliminacja Gaussa z częściowym wyborem), A: tablica wierszy
+  function solve(A, b) {
+    const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+    for (let k = 0; k < n; k++) {
+      let p = k; for (let i = k + 1; i < n; i++) if (Math.abs(M[i][k]) > Math.abs(M[p][k])) p = i;
+      [M[k], M[p]] = [M[p], M[k]];
+      const d = M[k][k] || 1e-12;
+      for (let i = k + 1; i < n; i++) { const f = M[i][k] / d; if (f === 0) continue; const Mi = M[i], Mk = M[k]; for (let j = k; j <= n; j++) Mi[j] -= f * Mk[j]; }
+    }
+    const x = new Array(n).fill(0);
+    for (let i = n - 1; i >= 0; i--) { let s = M[i][n]; for (let j = i + 1; j < n; j++) s -= M[i][j] * x[j]; x[i] = s / (M[i][i] || 1e-12); }
+    return x;
+  }
+
+  const sigmoid = z => 1 / (1 + Math.exp(-Math.max(-35, Math.min(35, z))));
+
+  // Regresja logistyczna metodą Newtona. X: wiersze cech BEZ kolumny jedynek, y ∈ {0,1}.
+  // Minimalizuje  Σ log-loss + λ/2 ||w||²  (bez kary dla w0). Zwraca [w0, w1, ...].
+  function logregNewton(X, y, lambda = 1e-4, iters = 30) {
+    const n = X.length, d = X[0].length + 1;
+    let w = new Array(d).fill(0);
+    const cost = v => { let c = 0; for (let i = 0; i < n; i++) { let z = v[0]; for (let j = 1; j < d; j++) z += v[j] * X[i][j - 1];
+      c += y[i] ? Math.log1p(Math.exp(-z)) : Math.log1p(Math.exp(z)); if (!isFinite(c)) c = z > 0 === !!y[i] ? c : 1e300; }
+      let r = 0; for (let j = 1; j < d; j++) r += v[j] * v[j]; return c + lambda / 2 * r; };
+    for (let it = 0; it < iters; it++) {
+      const g = new Array(d).fill(0), H = Array.from({ length: d }, () => new Array(d).fill(0));
+      for (let i = 0; i < n; i++) {
+        const xi = [1, ...X[i]]; let z = 0; for (let j = 0; j < d; j++) z += w[j] * xi[j];
+        const p = sigmoid(z), r = p - y[i], s = Math.max(p * (1 - p), 1e-9);
+        for (let j = 0; j < d; j++) { g[j] += r * xi[j]; const sj = s * xi[j], Hj = H[j]; for (let k = j; k < d; k++) Hj[k] += sj * xi[k]; }
+      }
+      for (let j = 0; j < d; j++) for (let k = 0; k < j; k++) H[j][k] = H[k][j];
+      for (let j = 1; j < d; j++) { g[j] += lambda * w[j]; H[j][j] += lambda; }
+      H[0][0] += 1e-9;
+      const step = solve(H, g);
+      if (!step.every(isFinite)) break;
+      // przeszukiwanie liniowe: połowimy krok, dopóki koszt nie spadnie
+      const c0 = cost(w); let t = 1, wn = w;
+      for (let k = 0; k < 30; k++) { wn = w.map((v, j) => v - t * step[j]); if (cost(wn) <= c0 + 1e-12) break; t /= 2; }
+      let norm = 0; for (let j = 0; j < d; j++) norm += (wn[j] - w[j]) ** 2;
+      w = wn;
+      if (norm < 1e-14) break;
+    }
+    return w;
+  }
+
+  // Cechy wielomianowe x^a y^b dla a + b ≤ deg (bez wyrazu wolnego), ze standaryzacją ze zbioru uczącego
+  function polyTerms(deg) { const t = []; for (let s = 1; s <= deg; s++) for (let a = s; a >= 0; a--) t.push([a, s - a]); return t; }
+  function polyMap(x, y, terms) { return terms.map(([a, b]) => Math.pow(x, a) * Math.pow(y, b)); }
+  function makePolyModel(train, deg, lambda) {
+    const terms = polyTerms(deg);
+    const raw = train.map(p => polyMap(p.x, p.y, terms));
+    const d = terms.length, mu = new Array(d).fill(0), sd = new Array(d).fill(0);
+    raw.forEach(r => r.forEach((v, j) => mu[j] += v / raw.length));
+    raw.forEach(r => r.forEach((v, j) => sd[j] += (v - mu[j]) ** 2 / raw.length));
+    for (let j = 0; j < d; j++) sd[j] = Math.sqrt(sd[j]) || 1;
+    const X = raw.map(r => r.map((v, j) => (v - mu[j]) / sd[j]));
+    const w = logregNewton(X, train.map(p => (p.c === 1 ? 1 : 0)), lambda);
+    const f = (x, y) => { const r = polyMap(x, y, terms); let z = w[0]; for (let j = 0; j < d; j++) z += w[j + 1] * (r[j] - mu[j]) / sd[j]; return z; };
+    return { f, w, terms };
+  }
+
+  // Jądra
+  const kernels = {
+    linear: () => (a, b) => a.x * b.x + a.y * b.y,
+    poly: (deg, coef0 = 1, gamma = 1) => (a, b) => Math.pow(gamma * (a.x * b.x + a.y * b.y) + coef0, deg),
+    rbf: gamma => (a, b) => { const dx = a.x - b.x, dy = a.y - b.y; return Math.exp(-gamma * (dx * dx + dy * dy)); },
+  };
+
+  // SMO (Platt) z heurystykami wyboru; dane [{x,y,c}], c ∈ {1,-1}
+  function smo(data, C, K, { tol = 1e-3, eps = 1e-5, maxIter = 20000, linear = false } = {}) {
+    const n = data.length, y = data.map(p => p.c);
+    const G = Array.from({ length: n }, (_, i) => Float64Array.from({ length: n }, (_, j) => K(data[i], data[j])));
+    const a = new Float64Array(n); let b = 0;
+    const E = new Float64Array(n); for (let i = 0; i < n; i++) E[i] = -y[i]; // f(x)=0 na starcie
+    const f = i => E[i] + y[i];
+    let iter = 0;
+    function takeStep(i1, i2) {
+      if (i1 === i2) return 0;
+      const a1 = a[i1], a2 = a[i2], y1 = y[i1], y2 = y[i2], E1 = E[i1], E2 = E[i2], s = y1 * y2;
+      let L, H;
+      if (y1 !== y2) { L = Math.max(0, a2 - a1); H = Math.min(C, C + a2 - a1); } else { L = Math.max(0, a2 + a1 - C); H = Math.min(C, a2 + a1); }
+      if (L >= H) return 0;
+      const k11 = G[i1][i1], k12 = G[i1][i2], k22 = G[i2][i2], eta = k11 + k22 - 2 * k12;
+      let a2n;
+      if (eta > 1e-12) { a2n = a2 + y2 * (E1 - E2) / eta; a2n = Math.min(H, Math.max(L, a2n)); }
+      else {
+        const f1 = y1 * (E1 + b) - a1 * k11 - s * a2 * k12, f2 = y2 * (E2 + b) - s * a1 * k12 - a2 * k22;
+        const L1 = a1 + s * (a2 - L), H1 = a1 + s * (a2 - H);
+        const Lobj = L1 * f1 + L * f2 + 0.5 * L1 * L1 * k11 + 0.5 * L * L * k22 + s * L * L1 * k12;
+        const Hobj = H1 * f1 + H * f2 + 0.5 * H1 * H1 * k11 + 0.5 * H * H * k22 + s * H * H1 * k12;
+        a2n = Lobj < Hobj - eps ? L : Lobj > Hobj + eps ? H : a2;
+      }
+      if (Math.abs(a2n - a2) < eps * (a2n + a2 + eps)) return 0;
+      const a1n = a1 + s * (a2 - a2n);
+      const b1 = E1 + y1 * (a1n - a1) * k11 + y2 * (a2n - a2) * k12 + b;
+      const b2 = E2 + y1 * (a1n - a1) * k12 + y2 * (a2n - a2) * k22 + b;
+      const bn = a1n > 0 && a1n < C ? b1 : a2n > 0 && a2n < C ? b2 : (b1 + b2) / 2;
+      const d1 = y1 * (a1n - a1), d2 = y2 * (a2n - a2), db = bn - b;
+      for (let i = 0; i < n; i++) E[i] += d1 * G[i1][i] + d2 * G[i2][i] - db;
+      a[i1] = a1n; a[i2] = a2n; b = bn;
+      return 1;
+    }
+    function examine(i2) {
+      const y2 = y[i2], a2 = a[i2], r2 = E[i2] * y2;
+      if ((r2 < -tol && a2 < C) || (r2 > tol && a2 > 0)) {
+        let i1 = -1, best = -1;
+        for (let i = 0; i < n; i++) if (a[i] > 0 && a[i] < C) { const d = Math.abs(E[i] - E[i2]); if (d > best) { best = d; i1 = i; } }
+        if (i1 >= 0 && takeStep(i1, i2)) return 1;
+        const st = Math.floor(Math.random() * n);
+        for (let k = 0; k < n; k++) { const i = (st + k) % n; if (a[i] > 0 && a[i] < C && takeStep(i, i2)) return 1; }
+        for (let k = 0; k < n; k++) { const i = (st + k) % n; if (takeStep(i, i2)) return 1; }
+      }
+      return 0;
+    }
+    let changed = 0, all = true;
+    while ((changed > 0 || all) && iter < maxIter) {
+      changed = 0;
+      for (let i = 0; i < n; i++) if (all || (a[i] > 0 && a[i] < C)) changed += examine(i);
+      iter++;
+      if (all) all = false; else if (changed === 0) all = true;
+    }
+    const sv = []; for (let i = 0; i < n; i++) if (a[i] > 1e-8) sv.push(i);
+    const decision = p => { let s = -b; for (const i of sv) s += a[i] * y[i] * K(data[i], p); return s; };
+    // wektor wag dla jądra liniowego
+    let w = null;
+    if (linear) { w = [0, 0]; for (const i of sv) { w[0] += a[i] * y[i] * data[i].x; w[1] += a[i] * y[i] * data[i].y; } }
+    return { alpha: Array.from(a), b, sv, decision, w, iterations: iter, converged: iter < maxIter, E: f };
+  }
+
+  // Wartości własne symetrycznej macierzy 2×2
+  function eig2(a, b, d) { const t = (a + d) / 2, s = Math.sqrt(((a - d) / 2) ** 2 + b * b); return [t + s, t - s]; }
+
+  return { rng, gen, solve, sigmoid, logregNewton, polyTerms, polyMap, makePolyModel, kernels, smo, eig2 };
+})();
+if (typeof module !== "undefined") module.exports = ML;
+
+// ---- Algorytmy do wykładów 4–5: drzewo CART, las losowy, k-NN, perceptron wielowarstwowy
+const ML2 = (() => {
+  // ---------- Miary zanieczyszczenia (np, nn — liczności klas +1 i −1)
+  const impurity = {
+    gini: (a, b) => { const n = a + b; if (!n) return 0; const p = a / n; return 1 - p * p - (1 - p) * (1 - p); },
+    entropy: (a, b) => { const n = a + b; if (!n) return 0; let h = 0; for (const k of [a, b]) if (k > 0) { const p = k / n; h -= p * Math.log2(p); } return h; },
+    error: (a, b) => { const n = a + b; if (!n) return 0; return 1 - Math.max(a, b) / n; },
+  };
+
+  // Najlepszy podział węzła: dla cechy j ∈ feats sprawdza progi w połowie między kolejnymi różnymi wartościami.
+  // Zwraca {feature, thr, gain} albo null; minLeaf — minimalna liczba próbek w liściu.
+  function bestSplit(pts, idx, crit, feats, minLeaf = 1) {
+    const I = impurity[crit];
+    let P = 0; for (const i of idx) if (pts[i].c === 1) P++;
+    const n = idx.length, N = n - P, parent = I(P, N);
+    let best = null;
+    for (const f of feats) {
+      const key = f === 0 ? "x" : "y";
+      const s = idx.slice().sort((a, b) => pts[a][key] - pts[b][key]);
+      let lp = 0, ln = 0;
+      for (let k = 0; k < n - 1; k++) {
+        if (pts[s[k]].c === 1) lp++; else ln++;
+        const v0 = pts[s[k]][key], v1 = pts[s[k + 1]][key];
+        if (v1 - v0 < 1e-12) continue;
+        const nl = k + 1; if (nl < minLeaf || n - nl < minLeaf) continue;
+        const gain = parent - nl / n * I(lp, ln) - (n - nl) / n * I(P - lp, N - ln);
+        if (!best || gain > best.gain + 1e-12) best = { feature: f, thr: (v0 + v1) / 2, gain };
+      }
+    }
+    return best;
+  }
+
+  // Drzewo CART dla danych [{x, y, c}], c ∈ {1, −1}.
+  // opt: crit, maxDepth, minLeaf, maxFeatures (1 albo 2), rng (do losowania cech)
+  function buildTree(pts, opt = {}, idx = null) {
+    const { crit = "gini", maxDepth = 5, minLeaf = 1, maxFeatures = 2, rng = null } = opt;
+    idx = idx || pts.map((_, i) => i);
+    let id = 0;
+    const grow = (idx, depth, box) => {
+      let P = 0; for (const i of idx) if (pts[i].c === 1) P++;
+      const node = { id: id++, n: idx.length, pos: P, neg: idx.length - P, depth, box, impurity: impurity[crit](P, idx.length - P) };
+      if (depth >= maxDepth || P === 0 || P === idx.length || idx.length < 2 * minLeaf) return node;
+      let feats = [0, 1];
+      if (maxFeatures === 1) feats = [rng && rng.u() < 0.5 ? 0 : 1];
+      let sp = bestSplit(pts, idx, crit, feats, minLeaf);
+      if (!sp && maxFeatures === 1) sp = bestSplit(pts, idx, crit, [1 - feats[0]], minLeaf);   // jak w sklearn: szukaj dalej, gdy wylosowana cecha nie daje podziału
+      if (!sp) return node;
+      const key = sp.feature === 0 ? "x" : "y";
+      const L = idx.filter(i => pts[i][key] <= sp.thr), R = idx.filter(i => pts[i][key] > sp.thr);
+      Object.assign(node, sp);
+      const bl = { ...box }, br = { ...box };
+      if (sp.feature === 0) { bl.xmax = sp.thr; br.xmin = sp.thr; } else { bl.ymax = sp.thr; br.ymin = sp.thr; }
+      node.left = grow(L, depth + 1, bl); node.right = grow(R, depth + 1, br);
+      return node;
+    };
+    const root = grow(idx, 0, { xmin: -Infinity, xmax: Infinity, ymin: -Infinity, ymax: Infinity });
+    return root;
+  }
+  const leafOf = (node, x, y) => { while (node.left) node = (node.feature === 0 ? x : y) <= node.thr ? node.left : node.right; return node; };
+  const treeProba = (node, x, y) => { const l = leafOf(node, x, y); return l.pos / l.n; };   // p(y = +1)
+  const leaves = node => (node.left ? [...leaves(node.left), ...leaves(node.right)] : [node]);
+  const treeDepth = node => (node.left ? 1 + Math.max(treeDepth(node.left), treeDepth(node.right)) : 0);
+
+  // ---------- Las losowy
+  function buildForest(pts, { nTrees = 50, maxDepth = 20, minLeaf = 1, maxFeatures = 1, bootstrap = true, crit = "gini", seed = 1 } = {}) {
+    const R = ML.rng(seed), n = pts.length, trees = [], inBag = [];
+    for (let t = 0; t < nTrees; t++) {
+      let idx;
+      if (bootstrap) { idx = []; for (let i = 0; i < n; i++) idx.push(Math.floor(R.u() * n)); }
+      else idx = pts.map((_, i) => i);
+      const bag = new Uint8Array(n); idx.forEach(i => bag[i] = 1);
+      trees.push(buildTree(pts, { crit, maxDepth, minLeaf, maxFeatures, rng: R }, idx)); inBag.push(bag);
+    }
+    const proba = (x, y, k = trees.length) => { let s = 0; for (let t = 0; t < k; t++) s += treeProba(trees[t], x, y); return s / k; };
+    // OOB: dla k pierwszych drzew
+    const oob = (k = trees.length) => {
+      let ok = 0, cnt = 0;
+      pts.forEach((p, i) => { let s = 0, m = 0; for (let t = 0; t < k; t++) if (!inBag[t][i]) { s += treeProba(trees[t], p.x, p.y); m++; }
+        if (m) { cnt++; if ((s / m >= 0.5 ? 1 : -1) === p.c) ok++; } });
+      return cnt ? ok / cnt : NaN;
+    };
+    return { trees, inBag, proba, oob };
+  }
+
+  // ---------- k najbliższych sąsiadów; scale — mnożnik osi x (do pokazania wpływu skali cech)
+  function knnQuery(pts, q, k, p = 2, sx = 1) {
+    const d = pts.map((t, i) => {
+      const dx = Math.abs(t.x - q.x) * sx, dy = Math.abs(t.y - q.y);
+      const v = p === Infinity ? Math.max(dx, dy) : p === 1 ? dx + dy : Math.hypot(dx, dy);
+      return [v, i];
+    });
+    d.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    return d.slice(0, k);
+  }
+  function knnProba(pts, q, k, p = 2, sx = 1, weighted = false) {
+    const nb = knnQuery(pts, q, k, p, sx); let s = 0, w = 0;
+    for (const [d, i] of nb) { const wi = weighted ? 1 / Math.max(d, 1e-9) : 1; w += wi; if (pts[i].c === 1) s += wi; }
+    return s / w;
+  }
+
+  // ---------- Perceptron wielowarstwowy: wyjście softmax (2 klasy), entropia krzyżowa, SGD z minipaczkami, L2
+  const ACT = {
+    tanh: { f: z => Math.tanh(z), d: (z, a) => 1 - a * a },
+    sigmoid: { f: z => 1 / (1 + Math.exp(-z)), d: (z, a) => a * (1 - a) },
+    relu: { f: z => (z > 0 ? z : 0), d: z => (z > 0 ? 1 : 0) },
+    linear: { f: z => z, d: () => 1 },
+  };
+  class MLP {
+    constructor(sizes, act = "tanh", seed = 1) {
+      this.sizes = sizes; this.act = act; this.R = ML.rng(seed);
+      this.W = []; this.b = [];
+      for (let l = 1; l < sizes.length; l++) {
+        const nin = sizes[l - 1], nout = sizes[l];
+        const sd = act === "relu" && l < sizes.length - 1 ? Math.sqrt(2 / nin) : Math.sqrt(2 / (nin + nout));
+        this.W.push(Array.from({ length: nout }, () => Array.from({ length: nin }, () => this.R.n() * sd)));
+        this.b.push(new Array(nout).fill(act === "relu" && l < sizes.length - 1 ? 0.01 : 0));
+      }
+    }
+    // zwraca {Z, A}; A[0] = x, A[L] = softmax
+    forward(x) {
+      const Z = [], A = [x], L = this.W.length, g = ACT[this.act].f;
+      for (let l = 0; l < L; l++) {
+        const W = this.W[l], b = this.b[l], a = A[l], z = new Array(W.length);
+        for (let j = 0; j < W.length; j++) { let s = b[j]; const Wj = W[j]; for (let i = 0; i < a.length; i++) s += Wj[i] * a[i]; z[j] = s; }
+        Z.push(z);
+        if (l === L - 1) { const m = Math.max(...z), e = z.map(v => Math.exp(v - m)), S = e.reduce((p, q) => p + q, 0); A.push(e.map(v => v / S)); }
+        else A.push(z.map(g));
+      }
+      return { Z, A };
+    }
+    proba(x, y) { return this.forward([x, y]).A[this.W.length][1]; }   // p(klasa +1)
+    // gradienty dla minipaczki (średnia) — zwraca {gW, gb, loss}
+    grad(batch) {
+      const L = this.W.length, dg = ACT[this.act].d;
+      const gW = this.W.map(W => W.map(r => r.map(() => 0))), gb = this.b.map(b => b.map(() => 0));
+      let loss = 0;
+      for (const p of batch) {
+        const { Z, A } = this.forward([p.x, p.y]), t = p.c === 1 ? 1 : 0;
+        loss -= Math.log(Math.max(A[L][t], 1e-12));
+        let delta = A[L].map((v, k) => v - (k === t ? 1 : 0));
+        for (let l = L - 1; l >= 0; l--) {
+          const a = A[l];
+          for (let j = 0; j < delta.length; j++) { gb[l][j] += delta[j]; const r = gW[l][j]; for (let i = 0; i < a.length; i++) r[i] += delta[j] * a[i]; }
+          if (l > 0) { const W = this.W[l], nd = new Array(a.length).fill(0);
+            for (let i = 0; i < a.length; i++) { let s = 0; for (let j = 0; j < delta.length; j++) s += W[j][i] * delta[j]; nd[i] = s * dg(Z[l - 1][i], a[i]); }
+            delta = nd; }
+        }
+      }
+      const m = batch.length;
+      gW.forEach(G => G.forEach(r => r.forEach((_, i) => (r[i] /= m)))); gb.forEach(g => g.forEach((_, j) => (g[j] /= m)));
+      return { gW, gb, loss: loss / m };
+    }
+    step(batch, eta, lambda = 0) {
+      const { gW, gb, loss } = this.grad(batch);
+      for (let l = 0; l < this.W.length; l++) {
+        const W = this.W[l];
+        for (let j = 0; j < W.length; j++) { for (let i = 0; i < W[j].length; i++) W[j][i] -= eta * (gW[l][j][i] + lambda * W[j][i]); this.b[l][j] -= eta * gb[l][j]; }
+      }
+      return { gW, loss };
+    }
+    loss(pts, lambda = 0) {
+      let s = 0; for (const p of pts) { const q = this.proba(p.x, p.y); s -= Math.log(Math.max(p.c === 1 ? q : 1 - q, 1e-12)); }
+      let r = 0; if (lambda) this.W.forEach(W => W.forEach(row => row.forEach(v => (r += v * v))));
+      return s / pts.length + lambda / 2 * r;
+    }
+    acc(pts) { let ok = 0; for (const p of pts) if ((this.proba(p.x, p.y) >= 0.5 ? 1 : -1) === p.c) ok++; return ok / pts.length; }
+  }
+
+  return { impurity, bestSplit, buildTree, leafOf, treeProba, leaves, treeDepth, buildForest, knnQuery, knnProba, ACT, MLP };
+})();
+if (typeof module !== "undefined") module.exports = ML2;
+</script>
+<script>
+const P = new Plot($("#cv"), { xmin: -3.2, xmax: 3.2, ymin: -3.2, ymax: 3.2 }); P.axisNames = ["x₁", "x₂"];
+let train = [], test = [], seed = 3, net = null, wseed = 1, epoch = 0, hist = { tr: [], te: [] }, running = false, focus = null, gnorm = [];
+
+const D = $("#data");
+const preset = seg(D, [["xor", "XOR"], ["circles", "circles"], ["moons", "moons"], ["spirals", "spirals"], ["blobs", "blobs"]], "xor", () => make());
+const noise = slider(D, { label: "noise", min: 0, max: 0.6, step: 0.01, value: 0.15, on: debounce(() => make(), 80) });
+const rowD = document.createElement("div"); rowD.className = "row"; D.appendChild(rowD);
+button(rowD, "New data", () => { seed++; make(); });
+const showTest = check(D, "show test set", false, () => draw());
+
+const A = $("#arch");
+const nL = seg(A, [["1", "1 hidden layer"], ["2", "2"], ["3", "3"], ["5", "5 layers"]], "1", () => reset());
+const nH = slider(A, { label: "neurons per layer", min: 1, max: 8, step: 1, value: 4, digits: 0, on: () => reset() });
+const act = seg(A, [["tanh", "tanh"], ["relu", "ReLU"], ["sigmoid", "sigmoid"]], "tanh", () => reset(), "Activation function");
+
+const Lr = $("#learn");
+const eta = slider(Lr, { label: "learning rate η", min: 0.001, max: 2, log: true, value: 0.1, digits: 3 });
+const bs = seg(Lr, [["1", "SGD (1)"], ["10", "mini-batch 10"], ["32", "32"], ["all", "full batch"]], "10", null, "Mini-batch size");
+const lam = slider(Lr, { label: "L2 regularisation λ (left end = 0)", min: 1e-5, max: 0.1, log: true, value: 1e-5, digits: 4 });
+const speed = slider(Lr, { label: "animation speed (epochs per frame)", min: 1, max: 50, step: 1, value: 2, digits: 0 });
+const lamV = () => (lam.get() <= 1.01e-5 ? 0 : lam.get());
+const outMode = seg($("#view"), [["p", "p — after softmax"], ["z", "z — before softmax (logit)"]], "p", () => draw());
+const B = $("#btns");
+const bRun = button(B, "Start", () => { running = !running; bRun.textContent = running ? "Pause" : "Start"; if (running) loop(); }, true);
+button(B, "1 epoch", () => { trainEpochs(1); draw(); });
+button(B, "New weights", () => { wseed++; reset(); });
+
+function make() {
+  const k = preset.get(), nz = noise.get();
+  const ds = dataset(k, seed, k === "spirals" ? 300 : 200, k === "blobs" ? 0.5 + nz * 1.5 : k === "spirals" ? nz * 0.6 : nz);
+  train = ds.train; test = ds.test; reset(); hpoClear();
+}
+function reset() {
+  const sizes = [2, ...new Array(+nL.get()).fill(nH.get()), 2];
+  net = new ML2.MLP(sizes, act.get(), wseed); epoch = 0; hist = { tr: [], te: [] }; focus = null;
+  record(); draw();
+}
+const R = ML.rng(12345);
+function trainEpochs(n) {
+  const b = bs.get() === "all" ? train.length : +bs.get();
+  for (let e = 0; e < n; e++) {
+    const idx = train.map((_, i) => i); for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(R.u() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    for (let s = 0; s < idx.length; s += b) net.step(idx.slice(s, s + b).map(i => train[i]), eta.get(), lamV());
+    epoch++; record();
+  }
+}
+function record() {
+  const jt = net.loss(train), je = net.loss(test);
+  if (!isFinite(jt)) { running = false; bRun.textContent = "Start"; }
+  hist.tr.push(jt); hist.te.push(je);
+  if (hist.tr.length > 600) { hist.tr = hist.tr.filter((_, i) => i % 2 === 0); hist.te = hist.te.filter((_, i) => i % 2 === 0); }
+}
+function loop() {
+  if (!running) return;
+  const t0 = performance.now(); let n = 0;
+  while (performance.now() - t0 < 25 && n < speed.get()) { trainEpochs(1); n++; }
+  draw(); requestAnimationFrame(loop);
+}
+const clampP = p => Math.min(0.985, Math.max(0.015, p));
+// mapy neuronów: focus = null (p(+1)) albo ["in", j], ["hid", l, j], ["out", k]; k = 0 → klasa −1, k = 1 → klasa +1
+function neuronFn(l, j) { return (x, y) => net.forward([x, y]).A[l][j]; }
+function actColor(v) { // aktywacja → kolor: dla tanh/ReLU symetrycznie wokół 0, sigmoida wokół 0,5
+  const s = net.act === "sigmoid" ? (v - 0.5) * 4 : net.act === "relu" ? v : v * 2;
+  return tint(s, 1.2);
+}
+const KLASA = ["−1", "+1"];
+function nodeMap(fc) { // zwraca {f, col, lvl, label}
+  if (fc[0] === "in") return { f: (x, y) => (fc[1] === 0 ? x : y), col: v => tint(v / 3, 0.6), lvl: 0,
+    label: `input x${fc[1] ? "₂" : "₁"}: feature value (blue > 0, red < 0)` };
+  if (fc[0] === "hid") return { f: neuronFn(fc[1], fc[2]), col: actColor, lvl: net.act === "sigmoid" ? 0.5 : net.act === "relu" ? 1e-6 : 0,
+    label: `activation of neuron ${fc[2] + 1} in hidden layer ${fc[1]}` };
+  const L = net.W.length, k = fc[1];
+  if (outMode.get() === "z") return { f: (x, y) => net.forward([x, y]).Z[L - 1][k], col: v => tint(v / 2, 1.2), lvl: 0,
+    label: `output of class ${KLASA[k]}: logit z${k ? "₊" : "₋"} = Σ w·a⁽${L - 1}⁾ + b, before softmax (blue > 0, red < 0)` };
+  return { f: (x, y) => net.forward([x, y]).A[L][k], col: p => tint((p - 0.5) * 4, 1.2), lvl: 0.5,
+    label: `output of class ${KLASA[k]}: p${k ? "₊" : "₋"} after softmax (blue > 0.5, red < 0.5)` };
+}
+const sameFocus = (a, b) => a && b && a.length === b.length && a.every((v, i) => v === b[i]);
+function draw() {
+  P.clear();
+  const pfun = (x, y) => net.proba(x, y);
+  if (focus) {
+    const m = nodeMap(focus);
+    P.heat(m.f, m.col, 5); P.grid(1);
+    P.contour(P.sample(m.f, 70), m.lvl, { width: 2.2, color: COL.acc });
+    if (focus[0] === "out") P.contour(P.sample(pfun, 70), 0.5, { width: 1.6, color: COL.ink, dash: [6, 4] });
+  } else {
+    P.heat(pfun, p => probTint(clampP(p)), 5); P.grid(1);
+    P.contour(P.sample(pfun, 70), 0.5, { width: 2.2, color: COL.ink });
+  }
+  if (showTest.get()) test.forEach(p => P.point(p, { r: 4, faded: true }));
+  train.forEach(p => P.point(p, { r: 4.5 }));
+  if (focus) {
+    P.text(nodeMap(focus).label, 10, 20, { color: COL.acc, size: 13, weight: 600 });
+    P.text("violet line — zero level / 0.5" + (focus[0] === "out" ? "; dashed — the network's decision boundary" : "") + "; click the neuron again to go back", 10, 38, { color: COL.muted, size: 12 });
+  }
+  // statystyki
+  $("#sEp").textContent = epoch;
+  $("#sJ").textContent = fmt(hist.tr[hist.tr.length - 1], 3) + " / " + fmt(hist.te[hist.te.length - 1], 3);
+  $("#sTr").textContent = fmt(100 * net.acc(train), 1) + "%"; $("#sTe").textContent = fmt(100 * net.acc(test), 1) + "%";
+  miniChart($("#chart"), [{ values: hist.tr, color: COL.pos }, { values: hist.te, color: COL.neg }], { logy: true, xlabel: "epoch" });
+  const { gW } = net.grad(train);
+  gnorm = gW.map(G => Math.sqrt(G.reduce((s, r) => s + r.reduce((t, v) => t + v * v, 0), 0)));
+  const gv = gnorm.map(v => Math.max(v, 1e-12)), glo = Math.floor(Math.log10(Math.min(...gv)) - 0.01), ghi = Math.max(glo + 1, Math.ceil(Math.log10(Math.max(...gv))));
+  miniChart($("#chartG"), [{ values: gv, color: COL.acc }], { bars: true, logy: true, ymin: glo, ymax: ghi, xlabel: "layer 1 … " + gnorm.length });
+  const L = net.W.length, aname = { tanh: "tanh", relu: "ReLU", sigmoid: "σ" }[net.act];
+  const npar = net.W.reduce((s, W) => s + W.length * (W[0].length + 1), 0);
+  let eq = "";
+  for (let l = 1; l < L; l++) eq += `a<sup>(${l})</sup> = ${aname}(W<sup>(${l})</sup>a<sup>(${l - 1})</sup> + b<sup>(${l})</sup>), &nbsp;`;
+  $("#eq").innerHTML = `${eq}p = softmax(W<sup>(${L})</sup>a<sup>(${L - 1})</sup> + b<sup>(${L})</sup>)`
+    + `<span class="sub">Architecture ${net.sizes.join("–")}, ${npar} parameters. Cost: J = −(1/n) Σ log p<sub>y<sup>(i)</sup></sub>${lamV() ? ` + (λ/2) Σ w², λ = ${sci(lamV(), 2)}` : ""}. a<sup>(0)</sup> = x.</span>`;
+  drawNet();
+}
+
+// ---------- schemat sieci z miniaturami aktywacji
+let nodeBoxes = [];
+const thumbCache = document.createElement("canvas");
+function drawNet() {
+  const cv = $("#net"), dpr = devicePixelRatio || 1, r = cv.getBoundingClientRect(), W = r.width, H = r.height, g = cv.getContext("2d");
+  cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const sizes = net.sizes, cols = sizes.length;
+  const S = Math.min(44, (H - 30) / Math.max(...sizes) - 6);
+  const cx = i => 40 + (W - 90) * i / (cols - 1), cy = (i, j) => 14 + (H - 30) * (j + 0.5) / sizes[i];
+  // krawędzie
+  let maxw = 1e-9; net.W.forEach(Wl => Wl.forEach(row => row.forEach(v => (maxw = Math.max(maxw, Math.abs(v))))));
+  net.W.forEach((Wl, l) => {
+    for (let j = 0; j < Wl.length; j++) for (let i = 0; i < Wl[j].length; i++) {
+      const w = Wl[j][i];
+      g.strokeStyle = w > 0 ? "rgba(37,99,235,0.75)" : "rgba(220,38,38,0.75)"; g.lineWidth = 0.4 + 5 * Math.min(1, Math.abs(w) / maxw);
+      g.beginPath(); g.moveTo(cx(l) + S / 2, cy(l, i)); g.lineTo(cx(l + 1) - S / 2, cy(l + 1, j)); g.stroke();
+    }
+  });
+  // węzły
+  nodeBoxes = [];
+  const n = 22, img = g.createImageData(n, n);
+  thumbCache.width = n; thumbCache.height = n; const tc = thumbCache.getContext("2d");
+  for (let i = 0; i < cols; i++) for (let j = 0; j < sizes[i]; j++) {
+    const x0 = cx(i) - S / 2, y0 = cy(i, j) - S / 2;
+    const fc = i === 0 ? ["in", j] : i === cols - 1 ? ["out", j] : ["hid", i, j], m = nodeMap(fc);
+    for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
+      const x = -3.2 + 6.4 * (b + 0.5) / n, y = 3.2 - 6.4 * (a + 0.5) / n, c = m.col(m.f(x, y)), k = 4 * (a * n + b);
+      img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = 255;
+    }
+    tc.putImageData(img, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(thumbCache, x0, y0, S, S);
+    const sel = sameFocus(focus, fc);
+    g.strokeStyle = sel ? COL.acc : COL.ink; g.lineWidth = sel ? 3 : 1; g.strokeRect(x0, y0, S, S);
+    g.fillStyle = COL.ink; g.font = "600 11px system-ui";
+    if (i === 0) { g.textAlign = "right"; g.fillText(j ? "x₂" : "x₁", x0 - 4, y0 + S / 2 + 4); }
+    if (i === cols - 1) { g.textAlign = "left"; g.fillText(KLASA[j], x0 + S + 4, y0 + S / 2 + 4); }
+    nodeBoxes.push({ x0, y0, S, fc });
+  }
+  g.fillStyle = COL.muted; g.font = "11px system-ui"; g.textAlign = "center";
+  for (let i = 0; i < cols; i++) g.fillText(i === 0 ? "input" : i === cols - 1 ? `output (${outMode.get() === "z" ? "logits z" : "softmax p"})` : `hidden layer ${i}`, cx(i), H - 3);
+}
+$("#net").addEventListener("click", e => {
+  const r = $("#net").getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const b = nodeBoxes.find(b => x >= b.x0 && x <= b.x0 + b.S && y >= b.y0 && y <= b.y0 + b.S);
+  if (!b) return;
+  focus = sameFocus(focus, b.fc) ? null : b.fc; draw();
+});
+new ResizeObserver(() => net && drawNet()).observe($("#net"));
+P.onresize = () => net && draw();
+// ---------- Poszukiwanie hiperparametrów: walidacja wydzielona ze zbioru uczącego, test tylko dla zwycięzcy
+const HP_SPACE = {
+  layers:  { name: "hidden layers", lab: "hidden layers (grid: 1, 2, 3)", grid: ["1", "2", "3"], rand: R => ["1", "2", "3", "5"][Math.floor(R.u() * 4)], cur: () => nL.get() },
+  neurons: { name: "neurons", lab: "neurons per layer (2, 4, 8)", grid: [2, 4, 8], rand: R => 1 + Math.floor(R.u() * 8), cur: () => nH.get() },
+  act:     { name: "activation", lab: "activation (tanh, ReLU, σ)", grid: ["tanh", "relu", "sigmoid"], rand: R => ["tanh", "relu", "sigmoid"][Math.floor(R.u() * 3)], cur: () => act.get() },
+  eta:     { name: "η", lab: "η (0.01, 0.1, 1)", grid: [0.01, 0.1, 1], rand: R => Math.pow(10, Math.round(100 * (-2.5 + 2.5 * R.u())) / 100), cur: () => eta.get() },
+  batch:   { name: "mini-batch", lab: "mini-batch (1, 10, full batch)", grid: ["1", "10", "all"], rand: R => ["1", "10", "32", "all"][Math.floor(R.u() * 4)], cur: () => bs.get() },
+  lambda:  { name: "λ", lab: "λ (0, 0.001, 0.01)", grid: [0, 1e-3, 1e-2], rand: R => { const v = Math.pow(10, Math.round(100 * (-5.5 + 4.5 * R.u())) / 100); return v < 1e-5 ? 0 : v; }, cur: () => lamV() },
+};
+const ANAME = { tanh: "tanh", relu: "ReLU", sigmoid: "σ" };
+const ACOL = { tanh: COL.acc, relu: COL.ink, sigmoid: COL.ok };
+const HC = $("#hpoCtl");
+const hMethod = seg(HC, [["rand", "random search"], ["grid", "grid"]], "rand", () => hpoInfo(), "Search method");
+const hTrials = slider(HC, { label: "number of trials (random)", min: 4, max: 80, step: 1, value: 24, digits: 0, on: () => hpoInfo() });
+const hEpochs = slider(HC, { label: "epochs per trial", min: 20, max: 400, step: 10, value: 100, digits: 0, on: () => hpoInfo() });
+{ const p = document.createElement("p"); p.className = "hint"; p.textContent = "Searched hyperparameters (grid values in parentheses):"; HC.appendChild(p); }
+const hChk = {}, HP_DEF = { layers: 1, neurons: 1, act: 1, eta: 1 };
+for (const k in HP_SPACE) hChk[k] = check(HC, HP_SPACE[k].lab, !!HP_DEF[k], () => hpoInfo());
+{ const p = document.createElement("p"); p.className = "hint"; p.textContent = "Random: layers 1, 2, 3 or 5; neurons 1–8; η log-uniform from [0.003, 1]; mini-batch 1, 10, 32 or full batch; λ log-uniform from [10⁻⁵, 0.1] (sometimes 0)."; HC.appendChild(p); }
+const hRow = document.createElement("div"); hRow.className = "row"; HC.appendChild(hRow);
+const hRun = button(hRow, "Search", () => hpoToggle(), true);
+const hX = seg($("#hpoAxis"), [["eta", "x axis: η"], ["lambda", "λ"], ["npar", "number of parameters"], ["i", "trial no."]], "eta", () => hpoDraw(), "Horizontal axis of the plot");
+
+let hpo = { results: [], job: null, best: null, runs: 0, E: 0, msg: "" };
+const npar = c => { const s = [2, ...new Array(+c.layers).fill(+c.neurons), 2]; let n = 0; for (let l = 1; l < s.length; l++) n += (s[l - 1] + 1) * s[l]; return n; };
+const hpoOn = () => Object.keys(HP_SPACE).filter(k => hChk[k].get());
+function hpoConfigs() {
+  const keys = Object.keys(HP_SPACE), on = hpoOn();
+  const base = Object.fromEntries(keys.map(k => [k, HP_SPACE[k].cur()]));
+  if (hMethod.get() === "grid") {
+    let list = [{ ...base }];
+    for (const k of on) list = list.flatMap(c => HP_SPACE[k].grid.map(v => ({ ...c, [k]: v })));
+    return list;
+  }
+  const R = ML.rng(777 + 31 * hpo.runs + seed);
+  return Array.from({ length: hTrials.get() }, () => { const c = { ...base }; for (const k of on) c[k] = HP_SPACE[k].rand(R); return c; });
+}
+function hpoSplit() {
+  const R = ML.rng(4242 + seed), idx = train.map((_, i) => i);
+  for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(R.u() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+  const nv = Math.round(train.length * 0.25);
+  return { val: idx.slice(0, nv).map(i => train[i]), fit: idx.slice(nv).map(i => train[i]) };
+}
+const tick = () => new Promise(r => setTimeout(r, 0));
+const finiteNet = m => m.W.every(W => W.every(r => r.every(Number.isFinite))) && m.b.every(b => b.every(Number.isFinite));
+async function hpoTrial(c, fit, val, E, job) {
+  const m = new ML2.MLP([2, ...new Array(+c.layers).fill(+c.neurons), 2], c.act, job.ws), R2 = ML.rng(9001 + job.ws);
+  const b = c.batch === "all" ? fit.length : +c.batch, idx = fit.map((_, i) => i);
+  let t0 = performance.now(), ok = true;
+  for (let e = 0; e < E && ok; e++) {
+    for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(R2.u() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    for (let s = 0; s < idx.length; s += b) m.step(idx.slice(s, s + b).map(i => fit[i]), c.eta, c.lambda);
+    if (e % 5 === 4 || e === E - 1) ok = finiteNet(m);
+    if (performance.now() - t0 > 30) { await tick(); if (job.stop) return null; t0 = performance.now(); }
+  }
+  const jv = ok ? m.loss(val) : Infinity;
+  if (!isFinite(jv)) ok = false;
+  return { c, m: ok ? m : null, ok, jv: ok ? jv : Infinity, av: ok ? m.acc(val) : NaN, af: ok ? m.acc(fit) : NaN };
+}
+const hpoSorted = () => hpo.results.slice().sort((a, b) => a.jv - b.jv || b.av - a.av || a.i - b.i);
+const cfgText = c => `${c.layers}×${c.neurons} ${ANAME[c.act]}, η = ${sci(c.eta, 3)}, batch ${c.batch === "all" ? "full" : c.batch}, λ = ${c.lambda ? sci(c.lambda, 2) : "0"}`;
+async function hpoToggle() {
+  if (hpo.job) { hpo.job.stop = true; return; }
+  const cfgs = hpoConfigs(); if (!cfgs.length) return;
+  running = false; bRun.textContent = "Start";
+  const job = hpo.job = { stop: false, ws: wseed }; hpo.runs++;
+  const { fit, val } = hpoSplit(), E = hEpochs.get(), T0 = performance.now();
+  hpo.results = []; hpo.best = null; hpo.E = E; hpo.ws = wseed; hRun.textContent = "Stop"; hpoDraw();
+  for (let i = 0; i < cfgs.length && !job.stop; i++) {
+    const el = (performance.now() - T0) / 1000, eta_s = i ? el / i * (cfgs.length - i) : NaN;
+    hpo.msg = `Trial ${i + 1} of ${cfgs.length}: ${cfgText(cfgs[i])}…` + (i ? ` About ${fmt(eta_s, 0)} s left.` : "");
+    hpoStatus("warn");
+    const r = await hpoTrial(cfgs[i], fit, val, E, job);
+    if (!r || job.stop) break;
+    r.i = i + 1; hpo.results.push(r); hpoDraw();
+  }
+  const stopped = job.stop;
+  hpo.job = null; hRun.textContent = "Search";
+  if (!hpo.results.length) { hpo.msg = "Stopped before the first trial was completed."; hpoStatus(""); hpoDraw(); return; }
+  const best = hpoSorted()[0], nbad = hpo.results.filter(r => !r.ok).length;
+  if (!best.ok) { hpo.msg = "All trials diverged — narrow the range of η."; hpoStatus("bad"); hpoDraw(); return; }
+  hpo.best = best;
+  const te = best.m.acc(test), jte = best.m.loss(test);
+  hpo.msg = `${stopped ? "Stopped after " + hpo.results.length + " trials. " : `Done: ${hpo.results.length} trials in ${fmt((performance.now() - T0) / 1000, 1)} s. `}`
+    + `Best — trial ${best.i}: ${cfgText(best.c)}. Validation cost ${fmt(best.jv, 3)}, validation accuracy ${fmt(100 * best.av, 1)}%. `
+    + `One-off evaluation on the test set: ${fmt(100 * te, 1)}% (cost ${fmt(jte, 3)}).` + (nbad ? ` Diverged trials: ${nbad}.` : "");
+  hpoStatus("ok"); hpoDraw();
+}
+let hpoCls = "";
+function hpoNext() {
+  const n = hpoConfigs().length, on = hpoOn().map(k => HP_SPACE[k].name);
+  return `Next search: ${hMethod.get() === "grid" ? "grid" : "random"}, ${n} ${n === 1 ? "trial" : "trials"} × ${hEpochs.get()} epochs`
+    + (on.length ? `; searched: ${on.join(", ")}.` : "; nothing selected — one trial with the current settings.");
+}
+function hpoStatus(cls = hpoCls) { hpoCls = cls; const s = $("#hpoStatus"); s.className = "status" + (cls ? " " + cls : ""); s.textContent = hpo.msg + (hpo.job ? "" : (hpo.msg ? " " : "") + hpoNext()); }
+function hpoInfo() { hTrials.input.disabled = hMethod.get() === "grid"; if (!hpo.job) hpoStatus(); }
+function hpoClear() { if (hpo.job) hpo.job.stop = true; hpo.results = []; hpo.best = null; hpo.msg = ""; hpoStatus(""); hpoDraw(); }
+function hpoApply(r) {
+  const c = r.c; wseed = hpo.ws; nL.set(c.layers); nH.set(+c.neurons); act.set(c.act); eta.set(c.eta); bs.set(c.batch); lam.set(c.lambda || 1e-5);
+  reset();
+  hpo.msg = `Set the configuration from trial ${r.i} (${cfgText(c)}) and new weights with the same seed. Press Start — during the search the network trained for ${hpo.E} epochs on 75% of the training set, here it trains on the whole set, so the result will be similar, but not identical.`;
+  hpoStatus("ok");
+}
+function hpoDraw() {
+  // tabela
+  const on = new Set(hpoOn()), res = hpoSorted(), top = res.slice(0, 15), tb = $("#hpoTbl");
+  if (!res.length) { tb.innerHTML = ""; } else {
+    const th = (k, t) => `<th class="${on.has(k) ? "on" : ""}">${t}</th>`;
+    tb.innerHTML = `<thead><tr><th class="l">rank</th><th>trial</th>${th("layers", "layers")}${th("neurons", "neurons")}${th("act", "activation")}${th("eta", "η")}${th("batch", "batch")}${th("lambda", "λ")}<th>parameters</th><th>val. cost</th><th>val. acc.</th><th>fit acc.</th><th></th></tr></thead><tbody>`
+      + top.map((r, k) => { const c = r.c;
+        return `<tr class="${k === 0 && r.ok ? "best" : r.ok ? "" : "bad"}"><td class="l">${k + 1}.</td><td>${r.i}</td><td>${c.layers}</td><td>${c.neurons}</td><td>${ANAME[c.act]}</td><td>${sci(c.eta, 3)}</td><td>${c.batch === "all" ? "full" : c.batch}</td><td>${c.lambda ? sci(c.lambda, 2) : "0"}</td><td>${npar(c)}</td>`
+          + (r.ok ? `<td>${fmt(r.jv, 3)}</td><td>${fmt(100 * r.av, 1)}%</td><td>${fmt(100 * r.af, 1)}%</td>` : `<td colspan="3" class="l">diverged</td>`)
+          + `<td><button type="button" data-i="${r.i}">Apply</button></td></tr>`; }).join("")
+      + (res.length > top.length ? `<tr><td class="l hint" colspan="13">… and ${res.length - top.length} worse trials (all are on the plot)</td></tr>` : "") + "</tbody>";
+  }
+  // wykres rozrzutu: x — wybrany hiperparametr, y — koszt walidacyjny (skala log)
+  const cv = $("#hpoPlot"), dpr = devicePixelRatio || 1, rc = cv.getBoundingClientRect(), W = rc.width, H = rc.height, g = cv.getContext("2d");
+  cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const L = 46, Rm = 10, T = 22, B = 26, ax = hX.get();
+  const xv = r => ax === "eta" ? Math.log10(r.c.eta) : ax === "lambda" ? Math.log10(Math.max(r.c.lambda, 1e-5)) : ax === "npar" ? Math.log10(npar(r.c)) : r.i;
+  const xlab = { eta: "η (log scale)", lambda: "λ (log scale; 0 at the left edge)", npar: "number of parameters (log scale)", i: "trial number" }[ax];
+  g.strokeStyle = COL.line; g.lineWidth = 1; g.beginPath(); g.moveTo(L, T); g.lineTo(L, H - B); g.lineTo(W - Rm, H - B); g.stroke();
+  g.font = "11px system-ui"; g.fillStyle = COL.muted; g.textAlign = "center"; g.fillText(xlab, (L + W) / 2, H - 6);
+  g.save(); g.translate(11, (T + H - B) / 2); g.rotate(-Math.PI / 2); g.fillText("validation cost (log)", 0, 0); g.restore();
+  // legenda
+  let lx = L + 6; g.textAlign = "left";
+  for (const a of ["tanh", "relu", "sigmoid"]) { g.fillStyle = ACOL[a]; g.beginPath(); g.arc(lx + 4, 11, 4, 0, 7); g.fill(); g.fillStyle = COL.muted; g.fillText(ANAME[a], lx + 11, 15); lx += 20 + g.measureText(ANAME[a]).width + 8; }
+  g.strokeStyle = COL.neg; g.lineWidth = 2; g.beginPath(); g.moveTo(lx, 7); g.lineTo(lx + 8, 15); g.moveTo(lx + 8, 7); g.lineTo(lx, 15); g.stroke(); g.fillStyle = COL.muted; g.fillText("diverged", lx + 12, 15);
+  if (!res.length) { g.fillStyle = COL.muted; g.textAlign = "center"; g.fillText("no trials — press “Search”", (L + W) / 2, (T + H - B) / 2); return; }
+  const good = res.filter(r => r.ok), xs = res.map(xv);
+  let x0 = Math.min(...xs), x1 = Math.max(...xs); if (x1 - x0 < 1e-9) { x0 -= 0.5; x1 += 0.5; } const xp = (x1 - x0) * 0.05; x0 -= xp; x1 += xp;
+  const ys = good.map(r => Math.log10(r.jv)); let y0 = ys.length ? Math.min(...ys) : -1, y1 = ys.length ? Math.max(...ys) : 0;
+  if (y1 - y0 < 0.05) { y0 -= 0.1; y1 += 0.1; } const yp = (y1 - y0) * 0.08; y0 -= yp; y1 += yp;
+  const X = v => L + (W - L - Rm) * (v - x0) / (x1 - x0), Y = v => T + (H - T - B) * (1 - (v - y0) / (y1 - y0));
+  g.fillStyle = COL.muted; g.textAlign = "right";
+  g.fillText(fmt(Math.pow(10, y1), 2), L - 4, T + 9); g.fillText(fmt(Math.pow(10, y0), 2), L - 4, H - B);
+  g.textAlign = "center";
+  const xt = v => ax === "i" ? String(Math.round(v)) : sci(Math.pow(10, v), 2);
+  g.fillText(xt(x0 + xp), X(x0 + xp), H - B + 12); g.fillText(xt(x1 - xp), X(x1 - xp), H - B + 12);
+  for (const r of res) {
+    const px = X(xv(r));
+    if (!r.ok) { g.strokeStyle = COL.neg; g.lineWidth = 2; const py = T + 4; g.beginPath(); g.moveTo(px - 4, py - 4); g.lineTo(px + 4, py + 4); g.moveTo(px + 4, py - 4); g.lineTo(px - 4, py + 4); g.stroke(); continue; }
+    const py = Y(Math.log10(r.jv)); g.fillStyle = ACOL[r.c.act]; g.globalAlpha = 0.8; g.beginPath(); g.arc(px, py, 4.5, 0, 7); g.fill(); g.globalAlpha = 1;
+    if (r === good[0]) { g.strokeStyle = COL.acc; g.lineWidth = 2.5; g.beginPath(); g.arc(px, py, 9, 0, 7); g.stroke(); }
+  }
+}
+$("#hpoTbl").addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (!b) return; const r = hpo.results.find(r => r.i === +b.dataset.i); if (r) hpoApply(r); });
+new ResizeObserver(() => hpoDraw()).observe($("#hpoPlot"));
+make();
+</script>
+<script>
+// „Spróbuj” w ramce „Od czego zacząć”: przewiń do widocznej sekcji „Spróbuj” bieżącej zakładki
+document.querySelectorAll("a[data-try]").forEach(a => a.addEventListener("click", e => {
+  e.preventDefault();
+  const t = [...document.querySelectorAll(".tryit")].find(el => el.offsetParent !== null);
+  if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
+}));
+</script>
+</body>
+</html>
