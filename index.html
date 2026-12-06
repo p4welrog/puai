@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="pl">
 <head>
+<script>(function(){var K='puai-lang',L='pl',O='en/index.html';try{var p=localStorage.getItem(K);if(p&&p!==L&&!/[?&]lang=/.test(location.search)){location.replace(O+location.hash);return;}}catch(e){}document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('.lang-switch a');if(a){try{localStorage.setItem(K,a.getAttribute('hreflang'));}catch(_){}}});})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Laboratorium uczenia maszynowego</title>
@@ -92,6 +93,12 @@ details.sym p { margin: 8px 0 0; color: var(--muted); }
 button.btn:disabled { cursor: not-allowed; }
 .lead.how { font-size: 0.95rem; margin-top: -14px; }
 .labtag { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 10px; background: #EDE9FE; color: #5B21B6; font-size: 0.72rem; font-weight: 600; vertical-align: 0.1em; white-space: nowrap; }
+/* przełącznik języka PL/EN */
+.lang-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; font-size: 0.82rem; font-weight: 600; align-self: center; }
+.lang-switch a, .lang-switch span { padding: 2px 8px; text-decoration: none; }
+.lang-switch a { color: var(--muted); background: var(--paper); }
+.lang-switch a:hover { color: var(--accent); }
+.lang-switch span { background: var(--ink); color: #fff; }
 </style>
 <style>
 .wrap { max-width: 1060px; margin: 0 auto; padding: 28px 24px 40px; }
@@ -110,6 +117,7 @@ footer { margin-top: 34px; color: var(--muted); font-size: 0.86rem; max-width: 7
 </head>
 <body>
 <div class="wrap">
+  <nav class="lang-switch" style="float:right;margin-top:8px" aria-label="Język / Language"><span aria-current="true">PL</span><a href="en/index.html" hreflang="en" lang="en">EN</a></nav>
   <h1>Laboratorium uczenia maszynowego</h1>
   <p class="lead">Szesnaście interaktywnych modeli do wykładów z przedmiotu „Proces uczenia się w AI”. Każdy działa bez internetu, w samej przeglądarce. Zmieniaj parametry, dodawaj i przesuwaj punkty, obserwuj, co robi algorytm.</p>
   <p class="lead how"><b>Jak korzystać.</b> Na górze każdej strony jest krótka ramka „Od czego zacząć” — od niej zacznij. Pod rysunkiem znajdziesz rozwijane „Oznaczenia we wzorze” i listę „Spróbuj” z zadaniami; przy pytaniach kliknij „Wyjaśnienie”, ale dopiero po samodzielnej próbie. Treści oznaczone „dla dociekliwych” wykraczają poza materiał obowiązkowy. Przy każdej stronie podano numer laboratorium, do którego się odnosi; laboratorium 7 (sieci w PyTorch, tylko studia stacjonarne) nie ma osobnej strony.</p>

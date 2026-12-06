@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="pl">
 <head>
+<script>(function(){var K='puai-lang',L='pl',O='en/logreg.html';try{var p=localStorage.getItem(K);if(p&&p!==L&&!/[?&]lang=/.test(location.search)){location.replace(O+location.hash);return;}}catch(e){}document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('.lang-switch a');if(a){try{localStorage.setItem(K,a.getAttribute('hreflang'));}catch(_){}}});})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Regresja logistyczna</title>
@@ -100,6 +101,12 @@ details.ans > summary { cursor: pointer; color: var(--accent); font-size: 0.88re
 details.ans p { margin: 4px 0 0; padding: 6px 10px; background: var(--paper); border-radius: 6px; font-size: 0.93rem; }
 .xtra { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 10px; background: #FEF3C7; color: #92400E; font-size: 0.74rem; font-weight: 600; line-height: 1.6; vertical-align: 0.1em; white-space: nowrap; }
 @media (max-width: 900px) { .intro { margin: 0 14px 10px; } }
+/* przełącznik języka PL/EN */
+.lang-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; font-size: 0.82rem; font-weight: 600; align-self: center; }
+.lang-switch a, .lang-switch span { padding: 2px 8px; text-decoration: none; }
+.lang-switch a { color: var(--muted); background: var(--paper); }
+.lang-switch a:hover { color: var(--accent); }
+.lang-switch span { background: var(--ink); color: #fff; }
 </style>
 <style>
 table.cm { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.9rem; width: 100%; }
@@ -113,6 +120,7 @@ table.cm td.good { background: #E7F6EC; } table.cm td.badc { background: #FDECEC
   <a class="crumb" href="index.html">Proces uczenia się w AI</a>
   <h1>Regresja logistyczna</h1>
   <span class="lecture">wykład 2 · lab 3</span>
+  <nav class="lang-switch" aria-label="Język / Language"><span aria-current="true">PL</span><a href="en/logreg.html" hreflang="en" lang="en">EN</a></nav>
 </header>
 <div class="intro"><p><b>O co chodzi.</b> Regresja logistyczna zamienia ważoną sumę cech na prawdopodobieństwo klasy 1 za pomocą sigmoidy. Pierwsza zakładka: jedna cecha (godziny nauki) i interpretacja szans. Druga: dwie cechy, próg decyzyjny, czułość i swoistość.</p><p><b>Od czego zacząć.</b> W pierwszej zakładce poruszaj suwakami w₀ i w₁ i patrz, jak zmienia się krzywa oraz koszt. Potem kliknij „Dopasuj” i porównaj z własnym wynikiem. Kolejne zadania są w sekcji <a href="#" data-try>„Spróbuj”</a> pod rysunkiem.</p></div>
 <nav class="tabs" id="tabs"><button type="button">Sigmoida i szanse</button><button type="button">Klasyfikacja na płaszczyźnie</button></nav>

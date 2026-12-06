@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="pl">
 <head>
+<script>(function(){var K='puai-lang',L='pl',O='en/wymiary.html';try{var p=localStorage.getItem(K);if(p&&p!==L&&!/[?&]lang=/.test(location.search)){location.replace(O+location.hash);return;}}catch(e){}document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('.lang-switch a');if(a){try{localStorage.setItem(K,a.getAttribute('hreflang'));}catch(_){}}});})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wiele wymiarów</title>
@@ -101,6 +102,12 @@ details.ans > summary { cursor: pointer; color: var(--accent); font-size: 0.88re
 details.ans p { margin: 4px 0 0; padding: 6px 10px; background: var(--paper); border-radius: 6px; font-size: 0.93rem; }
 .xtra { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 10px; background: #FEF3C7; color: #92400E; font-size: 0.74rem; font-weight: 600; line-height: 1.6; vertical-align: 0.1em; white-space: nowrap; }
 @media (max-width: 900px) { .intro { margin: 0 14px 10px; } }
+/* przełącznik języka PL/EN */
+.lang-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; font-size: 0.82rem; font-weight: 600; align-self: center; }
+.lang-switch a, .lang-switch span { padding: 2px 8px; text-decoration: none; }
+.lang-switch a { color: var(--muted); background: var(--paper); }
+.lang-switch a:hover { color: var(--accent); }
+.lang-switch span { background: var(--ink); color: #fff; }
 </style>
 <style>
 canvas.big { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 62vh; touch-action: none; border-radius: 6px; }
@@ -117,6 +124,7 @@ canvas.curve { display: block; width: 100%; height: 220px; margin-top: 10px; }
   <a class="crumb" href="index.html">Proces uczenia się w AI</a>
   <h1>Wiele wymiarów</h1>
   <span class="lecture">wykłady 3–5</span>
+  <nav class="lang-switch" aria-label="Język / Language"><span aria-current="true">PL</span><a href="en/wymiary.html" hreflang="en" lang="en">EN</a></nav>
 </header>
 <div class="intro"><p><b>O co chodzi.</b> Nasza intuicja pochodzi z dwóch i trzech wymiarów, a dane w uczeniu maszynowym mają ich dziesiątki lub tysiące. Strona pokazuje, co wtedy przestaje działać intuicyjnie i co to oznacza dla k-NN, drzew, SVM i sieci. Nie ma osobnego laboratorium.</p><p><b>Od czego zacząć.</b> W zakładce A wybierz „objętość kuli w sześcianie” i klikaj kolejno d = 1, 2, 3, 10. Zakładki A i B rozwijają klątwę wymiarowości z wykładu 4, a zakładki C i D są dla dociekliwych. Kolejne zadania są w sekcji <a href="#" data-try>„Spróbuj”</a> pod rysunkiem.</p></div>
 <nav class="tabs" id="tabs"><button type="button">A. Geometria przestrzeni</button><button type="button">B. Dane i próbkowanie</button><button type="button">C. Uczenie <span class="xtra" title="Poza materiałem obowiązkowym — dla chętnych">dla dociekliwych</span></button><button type="button">D. Krajobraz funkcji kosztu <span class="xtra" title="Poza materiałem obowiązkowym — dla chętnych">dla dociekliwych</span></button></nav>
